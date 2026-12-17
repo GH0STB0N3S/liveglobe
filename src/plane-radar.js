@@ -2,9 +2,9 @@
 // Reads the per-state aircraft files saved every 5 minutes (data branch), only for the states whose
 // coverage reaches the user. Planes within 25 miles are kept on the phone, so your position is never sent.
 // Between saves each dot moves along its last track and speed, redrawn once a second. Tap a dot for details.
-import {fetchJSON} from './feed.js?v=57';
-import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=57';
-import {projectPlane} from './layers/planes.js?v=57';
+import {fetchJSON} from './feed.js?v=58';
+import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=58';
+import {projectPlane} from './layers/planes.js?v=58';
 
 const RANGE_NM = 25;
 const RANGE_KM = RANGE_NM * 1.852;
@@ -57,6 +57,7 @@ export function createPlaneRadar(host) {
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
+    if (w === 0 || h === 0) return; // hidden (globe view): nothing to draw, and a zero radius would throw
     if (w !== size.w || h !== size.h || dpr !== size.dpr) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
@@ -68,6 +69,7 @@ export function createPlaneRadar(host) {
     const cx = w / 2;
     const cy = h / 2;
     const r = Math.min(w, h) / 2 - 6;
+    if (r <= 0) return; // too small to draw the rings
     ctx.strokeStyle = 'rgba(238, 230, 214, 0.45)';
     ctx.lineWidth = 1;
     ctx.beginPath();
