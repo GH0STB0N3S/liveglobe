@@ -1,15 +1,15 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=21';
-import {crossesKentucky} from './kentucky.js?v=21';
-import {layers} from './layers/index.js?v=21';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=21';
-import {renderKeys, renderPanel} from './ui.js?v=21';
-import {fetchJSON} from './feed.js?v=21';
-import {createFlat} from './flat.js?v=21';
-import {createRegion} from './region.js?v=21';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=21';
-import {lookupRoute, knownRoute} from './route.js?v=21';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=22';
+import {crossesKentucky} from './kentucky.js?v=22';
+import {layers} from './layers/index.js?v=22';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=22';
+import {renderKeys, renderPanel} from './ui.js?v=22';
+import {fetchJSON} from './feed.js?v=22';
+import {createFlat} from './flat.js?v=22';
+import {createRegion} from './region.js?v=22';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=22';
+import {lookupRoute, knownRoute} from './route.js?v=22';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -184,23 +184,26 @@ for (const def of KEY_DEFS) keyBox.showSaved(def.id, getKey(def.id) !== '');
 const locateBtn = document.getElementById('locate');
 locateBtn.addEventListener('click', () => {
   if (!navigator.geolocation) {
-    locateBtn.title = 'Location not available in this browser';
+    problem('location: this browser cannot give a position');
     return;
   }
-  locateBtn.title = 'Finding you…';
+  locateBtn.textContent = '…'; // visible feedback: iPhones do not show the title tooltip
   navigator.geolocation.getCurrentPosition(
     (pos) => {
+      locateBtn.textContent = '▲';
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
-      globe?.zoomTo(lat, lng, 0.4); // a close, flat view over the spot
-      locateBtn.title = 'Zoomed to you';
+      // In the zoom view the globe is hidden, so move the zoom view itself.
+      if (flatMode) flat?.show(lat, lng, zoomFor(0.4));
+      else globe?.zoomTo(lat, lng, 0.4); // a close, flat view over the spot
       // One scan of planes near this spot. The position is used for this request only.
       panel.setValues('planes', {lat: lat.toFixed(4), lon: lng.toFixed(4)});
       document.getElementById('on-planes').checked = true;
       setLayerOn('planes', true);
     },
-    () => {
-      locateBtn.title = 'Location denied or unavailable';
+    (err) => {
+      locateBtn.textContent = '▲';
+      problem(`location: ${err?.message || 'denied or unavailable'} (allow location for this site in Settings)`);
     },
     {enableHighAccuracy: false, timeout: 15000, maximumAge: 600000},
   );
