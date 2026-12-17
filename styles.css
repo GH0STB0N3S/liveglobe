@@ -463,3 +463,6 @@ button.row { cursor: pointer; }
   border-color: rgba(255, 255, 255, 0.2);
   color: #ebf0f0;
 }
+
+/* The globe sits inside the frame, clear of the top bar and the bottom chips, so its edge stays visible. */
+#globe { top: 14vh; bottom: 17vh; left: 8vw; right: 8vw; }

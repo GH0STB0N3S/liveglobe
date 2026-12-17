@@ -1,5 +1,5 @@
 // Wraps globe.gl. Only this module touches the library's global.
-import {escapeHtml} from './util.js?v=25';
+import {escapeHtml} from './util.js?v=26';
 
 // Outline icon per data kind (Tabler webfont, loaded in index.html).
 const KIND_ICON = {plane: 'ti-plane', quake: 'ti-wave-sine', alert: 'ti-alert-triangle', iss: 'ti-satellite', me: 'ti-current-location'};
@@ -116,7 +116,8 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
       world.polygonsData(polygons);
     },
     resize() {
-      world.width(window.innerWidth).height(window.innerHeight);
+      // Size to the globe's own box (see #globe in styles.css), not the whole screen.
+      world.width(container.clientWidth).height(container.clientHeight);
     },
   };
 }
