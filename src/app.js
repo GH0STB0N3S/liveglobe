@@ -1,17 +1,17 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=49';
-import {crossesKentucky} from './kentucky.js?v=49';
-import {startStars} from './stars.js?v=49';
-import {createWeatherScreen} from './weather-screen.js?v=49';
-import {layers} from './layers/index.js?v=49';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=49';
-import {renderKeys, renderPanel} from './ui.js?v=49';
-import {fetchJSON} from './feed.js?v=49';
-import {createFlat} from './flat.js?v=49';
-import {createRegion} from './region.js?v=49';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=49';
-import {lookupRoute, knownRoute} from './route.js?v=49';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=50';
+import {crossesKentucky} from './kentucky.js?v=50';
+import {startStars} from './stars.js?v=50';
+import {createWeatherScreen} from './weather-screen.js?v=50';
+import {layers} from './layers/index.js?v=50';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=50';
+import {renderKeys, renderPanel} from './ui.js?v=50';
+import {fetchJSON} from './feed.js?v=50';
+import {createFlat} from './flat.js?v=50';
+import {createRegion} from './region.js?v=50';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=50';
+import {lookupRoute, knownRoute} from './route.js?v=50';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -252,10 +252,6 @@ locateBtn.addEventListener('click', () => {
       } else {
         globe?.zoomTo(lat, lng, 0.15);
       }
-      // One scan of planes near this spot. The position is used for this request only.
-      panel.setValues('planes', {lat: lat.toFixed(4), lon: lng.toFixed(4)});
-      document.getElementById('on-planes').checked = true;
-      setLayerOn('planes', true);
     },
     (err) => {
       locateBtn.textContent = LOCATE_LABEL;
