@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Orbitron:wght@500;700&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
-  <link rel="stylesheet" href="styles.css?v=28">
+  <link rel="stylesheet" href="styles.css?v=29">
 </head>
 <body>
   <canvas id="stars" aria-hidden="true"></canvas>
@@ -38,9 +38,9 @@
   <header id="top">
     <span class="brand">LIVE GLOBE</span>
     <span id="utc"></span>
-    <button id="menu-btn" class="pill" type="button">MENU</button>
   </header>
   <nav id="bar" aria-label="Readouts"></nav>
+  <button id="menu-btn" class="menu-pill" type="button" aria-expanded="false" aria-controls="stash">MENU</button>
   <button id="locate" class="locate" type="button" aria-label="Zoom to my location">◎ Zoom to me</button>
   <section id="sheet" hidden aria-label="Details">
     <div class="sheet-head"><span id="sheet-title"></span><button id="sheet-x" type="button" aria-label="Close">×</button></div>
@@ -54,6 +54,6 @@
   </div>
   <script src="https://cdn.jsdelivr.net/npm/globe.gl@2"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script type="module" src="src/app.js?v=28"></script>
+  <script type="module" src="src/app.js?v=29"></script>
 </body>
 </html>

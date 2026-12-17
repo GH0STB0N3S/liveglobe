@@ -492,3 +492,8 @@ button.row { cursor: pointer; }
 .wx-reports { margin-top: 12px; font-size: 12px; opacity: 0.85; }
 .wx-globe { position: fixed; right: 16px; bottom: 16px; font: 12px ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 10px 14px; color: #9bffb8; background: rgba(155,255,184,0.11); border: 2px solid rgba(155,255,184,0.6); border-radius: 40px; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); cursor: pointer; }
 .wx-back { position: fixed; top: calc(56px + env(safe-area-inset-top)); left: 14px; z-index: 7; font: 12px ui-monospace, Menlo, monospace; padding: 8px 12px; color: #9bffb8; background: rgba(0,0,0,0.6); border: 1px solid var(--mon); cursor: pointer; }
+
+/* MENU: bottom pill; its options open as a vertical list above the bottom bar. */
+.menu-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: 58px; z-index: 8; font: 12px ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 9px 22px; border-radius: 40px; color: #9bffb8; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(155, 255, 184, 0.6); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); cursor: pointer; }
+#stash.open { display: flex; flex-direction: column; gap: 10px; position: fixed; left: 12px; right: 12px; bottom: 104px; max-height: 58vh; overflow-y: auto; z-index: 9; padding: 10px; box-sizing: border-box; background: rgba(0, 0, 0, 0.82); border: 1px solid var(--mon); }
+#stash.open #panel, #stash.open #keys { position: static !important; width: auto !important; max-height: none !important; margin: 0 !important; box-shadow: none !important; background: none !important; border: 0 !important; }

@@ -1,17 +1,17 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=28';
-import {crossesKentucky} from './kentucky.js?v=28';
-import {startStars} from './stars.js?v=28';
-import {createWeatherScreen} from './weather-screen.js?v=28';
-import {layers} from './layers/index.js?v=28';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=28';
-import {renderKeys, renderPanel} from './ui.js?v=28';
-import {fetchJSON} from './feed.js?v=28';
-import {createFlat} from './flat.js?v=28';
-import {createRegion} from './region.js?v=28';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=28';
-import {lookupRoute, knownRoute} from './route.js?v=28';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=29';
+import {crossesKentucky} from './kentucky.js?v=29';
+import {startStars} from './stars.js?v=29';
+import {createWeatherScreen} from './weather-screen.js?v=29';
+import {layers} from './layers/index.js?v=29';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=29';
+import {renderKeys, renderPanel} from './ui.js?v=29';
+import {fetchJSON} from './feed.js?v=29';
+import {createFlat} from './flat.js?v=29';
+import {createRegion} from './region.js?v=29';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=29';
+import {lookupRoute, knownRoute} from './route.js?v=29';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -420,8 +420,15 @@ function updateChips() {
   }
 }
 
-document.getElementById('menu-btn').addEventListener('click', () => {
-  openSheet('MENU', [], {borrow: [document.getElementById('panel'), document.getElementById('keys')]});
+// MENU: a pill at the bottom. Tapping it opens the options (layers, keys, weather) as a vertical list above it.
+const menuBtn = document.getElementById('menu-btn');
+const menuDrawer = document.getElementById('stash');
+menuBtn.addEventListener('click', () => {
+  const open = !menuDrawer.classList.contains('open');
+  menuDrawer.classList.toggle('open', open);
+  menuDrawer.hidden = !open;
+  menuBtn.setAttribute('aria-expanded', String(open));
+  menuBtn.textContent = open ? 'CLOSE' : 'MENU';
 });
 
 // ---- Merging results ----

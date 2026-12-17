@@ -1,7 +1,7 @@
 // The default screen: weather for where you are. Current conditions, then square tiles:
 // a 12-hour rain map (RainViewer radar over satellite imagery), wind, and the next 12 hours of temperature.
 // Open-Meteo gives the numbers (no key). The position is asked for once, when the app opens, and used only for these requests.
-import {fetchJSON} from './feed.js?v=28';
+import {fetchJSON} from './feed.js?v=29';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
