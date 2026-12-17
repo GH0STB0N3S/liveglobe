@@ -47,11 +47,7 @@ export function createWeatherScreen(root, {onGlobe}) {
   grid.append(rainTile, windTile, tempTile);
 
   const reports = el('div', 'wx-reports', 'Weather reports: coming in the next step.');
-  const globeBtn = el('button', 'wx-globe', 'Globe ▸');
-  globeBtn.type = 'button';
-  globeBtn.addEventListener('click', () => onGlobe());
-
-  root.append(head, grid, reports, globeBtn);
+  root.append(head, grid, reports);
 
   let map = null;
   let radarLayer = null;

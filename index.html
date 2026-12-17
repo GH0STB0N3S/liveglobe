@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Orbitron:wght@500;700&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
-  <link rel="stylesheet" href="styles.css?v=30">
+  <link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body>
   <canvas id="stars" aria-hidden="true"></canvas>
@@ -32,6 +32,7 @@
   <div id="flat" aria-label="Zoomed satellite map"></div>
   <pre id="errbox" hidden></pre>
   <div class="scan" aria-hidden="true"></div>
+  <div class="grey-screen" aria-hidden="true"></div>
   <div id="frame" aria-hidden="true"></div>
   <section id="weather-screen" aria-label="Weather"></section>
   <button id="to-weather" class="wx-back" type="button" hidden>◂ Weather</button>
@@ -39,9 +40,7 @@
     <span class="brand">LIVE GLOBE</span>
     <span id="utc"></span>
   </header>
-  <nav id="bar" aria-label="Readouts"></nav>
   <button id="menu-btn" class="menu-pill" type="button" aria-expanded="false" aria-controls="stash">MENU</button>
-  <button id="locate" class="locate" type="button" aria-label="Zoom to my location">◎ Zoom to me</button>
   <section id="sheet" hidden aria-label="Details">
     <div class="sheet-head"><span id="sheet-title"></span><button id="sheet-x" type="button" aria-label="Close">×</button></div>
     <div id="sheet-body"></div>
@@ -50,6 +49,9 @@
     <aside id="panel" aria-label="Layers"></aside>
     <aside id="keys" aria-label="API keys"></aside>
     <div id="weather">zoom in to load weather</div>
+    <nav id="bar" aria-label="Readouts"></nav>
+    <button id="locate" class="locate" type="button" aria-label="Zoom to my location">◎ Zoom to me</button>
+    <button id="globe-open" class="menu-item" type="button">Globe ▸</button>
     <div class="credits">Map imagery: Sentinel-2 cloudless by EOX (CC BY 4.0), contains modified Copernicus Sentinel data. Radar: RainViewer.com (personal and educational use). Aircraft: adsb.lol (ODbL). Earthquakes: EMSC (CC BY 4.0). Alerts: GDACS. Weather: Open-Meteo.</div>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/globe.gl@2"></script>

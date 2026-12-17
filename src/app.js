@@ -180,15 +180,13 @@ const wxLocateBtn = document.getElementById('locate');
 function showGlobe() {
   wxScreen.classList.add('away');
   wxBackBtn.hidden = false;
-  wxLocateBtn.hidden = false;
 }
 function showWeather() {
   wxScreen.classList.remove('away');
   wxBackBtn.hidden = true;
-  wxLocateBtn.hidden = true;
 }
 wxBackBtn.addEventListener('click', showWeather);
-wxLocateBtn.hidden = true; // the globe's LOCATE button stays hidden until the globe is showing
+document.getElementById('globe-open').addEventListener('click', showGlobe); // from the MENU list
 createWeatherScreen(wxScreen, {onGlobe: showGlobe}).start();
 const globe = tryInit('globe', () => createGlobe(document.getElementById('globe'), {onPlaneClick: openPlane, onPointClick: openPoint}));
 globe?.resize(); // size to the globe's box on load, not the whole screen

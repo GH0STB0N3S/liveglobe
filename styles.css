@@ -499,8 +499,16 @@ button.row { cursor: pointer; }
 #stash.open #panel, #stash.open #keys { position: static !important; width: auto !important; max-height: none !important; margin: 0 !important; box-shadow: none !important; background: none !important; border: 0 !important; }
 
 /* Black and white: the whole page, globe and maps included, is drawn in greys. */
-html { filter: grayscale(100%); }
-/* TV scan: a soft bright band that moves slowly down the screen, over the faint static lines. */
-.scan { overflow: hidden; }
-.scan::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 90px; background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0)); animation: tv-scan 5s linear infinite; }
-@keyframes tv-scan { from { transform: translateY(-90px); } to { transform: translateY(100vh); } }
+/* Black and white with a colour TV scan band: a full-screen grey layer whose mask has a soft hole that moves down the screen.
+   Inside the hole the page shows in full colour. Where the browser cannot animate the mask, the page stays in colour. */
+@property --scan-y { syntax: '<length>'; inherits: false; initial-value: -120px; }
+.grey-screen { position: fixed; inset: 0; z-index: 25; pointer-events: none; backdrop-filter: grayscale(100%); -webkit-backdrop-filter: grayscale(100%); -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(var(--scan-y) - 50px), transparent calc(var(--scan-y) - 8px), transparent calc(var(--scan-y) + 8px), #000 calc(var(--scan-y) + 50px), #000 100%); mask-image: linear-gradient(to bottom, #000 0, #000 calc(var(--scan-y) - 50px), transparent calc(var(--scan-y) - 8px), transparent calc(var(--scan-y) + 8px), #000 calc(var(--scan-y) + 50px), #000 100%); animation: tv-scan 5s linear infinite; }
+@keyframes tv-scan { from { --scan-y: -120px; } to { --scan-y: calc(100vh + 120px); } }
+
+/* MENU drawer: the bottom controls (layers, zoom to me, globe) live inside it. Closed, only the MENU pill shows. */
+#bar { display: none; }
+#locate { display: none; }
+#stash.open #bar { display: flex; flex-direction: column; gap: 6px; position: static; left: auto; right: auto; bottom: auto; z-index: auto; overflow: visible; }
+#stash.open #bar .chip { width: 100%; text-align: left; }
+#stash.open #locate { display: block; position: static !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important; width: 100%; box-sizing: border-box; }
+#stash.open .menu-item { display: block; width: 100%; font: 12px ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 10px 14px; color: #9bffb8; background: rgba(155, 255, 184, 0.11); border: 2px solid rgba(155, 255, 184, 0.6); border-radius: 40px; cursor: pointer; box-sizing: border-box; }
