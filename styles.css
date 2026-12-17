@@ -497,3 +497,10 @@ button.row { cursor: pointer; }
 .menu-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: 58px; z-index: 8; font: 12px ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 9px 22px; border-radius: 40px; color: #9bffb8; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(155, 255, 184, 0.6); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); cursor: pointer; }
 #stash.open { display: flex; flex-direction: column; gap: 10px; position: fixed; left: 12px; right: 12px; bottom: 104px; max-height: 58vh; overflow-y: auto; z-index: 9; padding: 10px; box-sizing: border-box; background: rgba(0, 0, 0, 0.82); border: 1px solid var(--mon); }
 #stash.open #panel, #stash.open #keys { position: static !important; width: auto !important; max-height: none !important; margin: 0 !important; box-shadow: none !important; background: none !important; border: 0 !important; }
+
+/* Black and white: the whole page, globe and maps included, is drawn in greys. */
+html { filter: grayscale(100%); }
+/* TV scan: a soft bright band that moves slowly down the screen, over the faint static lines. */
+.scan { overflow: hidden; }
+.scan::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 90px; background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0)); animation: tv-scan 5s linear infinite; }
+@keyframes tv-scan { from { transform: translateY(-90px); } to { transform: translateY(100vh); } }
