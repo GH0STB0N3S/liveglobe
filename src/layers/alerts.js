@@ -2,6 +2,8 @@
 // Earthquakes are left to the earthquake layer so they are not shown twice.
 
 const LEVEL_RANK = {Red: 3, Orange: 2, Green: 1};
+// One icon per GDACS event type, so each kind of disaster reads differently on the globe.
+const TYPE_ICON = {TC: 'ti-cloud-storm', FL: 'ti-droplets', VO: 'ti-volcano', DR: 'ti-temperature-sun', WF: 'ti-flame', TS: 'ti-wave-square'};
 
 export const alerts = {
   id: 'alerts',
@@ -27,6 +29,7 @@ export const alerts = {
         r: level === 'Red' ? 0.9 : level === 'Orange' ? 0.7 : 0.5,
         color: '#ffffff',
         kind: 'alert',
+        icon: TYPE_ICON[p.eventtype] ?? 'ti-alert-triangle',
         label: `${level} ${p.name ?? p.eventtype ?? ''}`.trim(),
       });
     }

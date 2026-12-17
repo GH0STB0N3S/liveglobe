@@ -8,7 +8,7 @@ const KIND_ICON = {plane: 'ti-plane', quake: 'ti-wave-sine', alert: 'ti-alert-tr
 function markerIcon(d, onPlaneClick, onPointClick) {
   if (d.kind !== 'plane') {
     const i = document.createElement('i');
-    i.className = `ti ${KIND_ICON[d.kind] ?? 'ti-circle-dot'} marker-icon`;
+    i.className = `ti ${d.icon ?? KIND_ICON[d.kind] ?? 'ti-circle-dot'} marker-icon`;
     i.style.color = '#9bffb8';
     i.setAttribute('aria-hidden', 'true');
     i.addEventListener('click', (e) => { e.stopPropagation(); onPointClick(d); });
