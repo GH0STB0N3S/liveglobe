@@ -508,8 +508,17 @@ button.row { cursor: pointer; }
 /* MENU drawer: the bottom controls (layers, zoom to me, globe) live inside it. Closed, only the MENU pill shows. */
 #bar { display: none; }
 #locate { display: none; }
-#stash.open #bar { display: flex; flex-direction: column; gap: 6px; position: static; left: auto; right: auto; bottom: auto; z-index: auto; overflow: visible; }
-#stash.open #bar .chip { width: 100%; text-align: left; }
+#stash.open #bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; position: static; left: auto; right: auto; bottom: auto; z-index: auto; overflow: visible; }
+#stash.open #bar .chip { width: auto; aspect-ratio: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px; text-align: center; white-space: normal; font-size: 10px; border: 1px solid var(--mon-line); }
+#stash.open #bar .chip i { font-size: 22px; }
+#stash.open #bar .chip.is-off { opacity: 0.45; }
+.chip-name { letter-spacing: 0.06em; }
+.chip-val { font-size: 11px; color: var(--mon-dim); }
+#stash.open .menu-sec { display: flex; flex-direction: column; gap: 6px; }
+#stash.open .menu-label { font-size: 10px; letter-spacing: 2px; color: var(--mon-dim); border-bottom: 1px solid var(--mon-line); padding-bottom: 3px; }
+#stash.open .menu-views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#stash.open .menu-view { font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 12px 4px; color: var(--mon); background: rgba(243, 233, 210, 0.06); border: 1px solid var(--mon-line); border-radius: 40px; cursor: pointer; }
+#stash.open .menu-view[aria-pressed="true"] { background: rgba(243, 233, 210, 0.28); border-color: var(--mon); }
 #stash.open #locate { display: block; position: static !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important; width: 100%; box-sizing: border-box; }
 #stash.open .menu-item { display: block; width: 100%; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 10px 14px; color: #f3e9d2; background: rgba(243, 233, 210, 0.11); border: 2px solid rgba(243, 233, 210, 0.6); border-radius: 40px; cursor: pointer; box-sizing: border-box; }
 

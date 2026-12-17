@@ -1,17 +1,17 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=42';
-import {crossesKentucky} from './kentucky.js?v=42';
-import {startStars} from './stars.js?v=42';
-import {createWeatherScreen} from './weather-screen.js?v=42';
-import {layers} from './layers/index.js?v=42';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=42';
-import {renderKeys, renderPanel} from './ui.js?v=42';
-import {fetchJSON} from './feed.js?v=42';
-import {createFlat} from './flat.js?v=42';
-import {createRegion} from './region.js?v=42';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=42';
-import {lookupRoute, knownRoute} from './route.js?v=42';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=43';
+import {crossesKentucky} from './kentucky.js?v=43';
+import {startStars} from './stars.js?v=43';
+import {createWeatherScreen} from './weather-screen.js?v=43';
+import {layers} from './layers/index.js?v=43';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=43';
+import {renderKeys, renderPanel} from './ui.js?v=43';
+import {fetchJSON} from './feed.js?v=43';
+import {createFlat} from './flat.js?v=43';
+import {createRegion} from './region.js?v=43';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=43';
+import {lookupRoute, knownRoute} from './route.js?v=43';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -186,7 +186,21 @@ function showWeather() {
   wxBackBtn.hidden = true;
 }
 wxBackBtn.addEventListener('click', showWeather);
-document.getElementById('globe-open').addEventListener('click', showGlobe); // from the MENU list
+// MENU view picker: Globe, Weather or News. Picking one closes the menu so the view shows.
+const viewBtns = new Map([['globe', document.getElementById('view-globe')], ['weather', document.getElementById('view-weather')], ['news', document.getElementById('view-news')]]);
+function markView(v) { for (const [k, b] of viewBtns) b.setAttribute('aria-pressed', String(k === v)); }
+function pickView(v) {
+  if (v === 'globe') showGlobe();
+  else {
+    showWeather();
+    const want = v === 'news' ? 'News' : 'Weather';
+    [...wxScreen.querySelectorAll('.wx-tab')].find((t) => t.textContent === want)?.click();
+  }
+  markView(v);
+  if (document.getElementById('stash').classList.contains('open')) document.getElementById('menu-btn').click();
+}
+for (const [k, b] of viewBtns) b.addEventListener('click', () => pickView(k));
+markView('weather'); // the app opens on the weather screen
 createWeatherScreen(wxScreen, {onGlobe: showGlobe}).start();
 const globe = tryInit('globe', () => createGlobe(document.getElementById('globe'), {onPlaneClick: openPlane, onPointClick: openPoint}));
 globe?.resize(); // size to the globe's box on load, not the whole screen
@@ -375,7 +389,7 @@ function addChip(id, text, onClick) {
 }
 
 addChip('weather', 'WEATHER', () => openSheet('WEATHER', [], {borrow: [weatherEl]}));
-chips.get('weather').replaceChildren(Object.assign(document.createElement('i'), {className: 'ti ti-cloud-rain', ariaHidden: 'true'}));
+chips.get('weather').replaceChildren(Object.assign(document.createElement('i'), {className: 'ti ti-cloud-rain', ariaHidden: 'true'}), Object.assign(document.createElement('span'), {className: 'chip-name', textContent: 'WEATHER'}));
 chips.get('weather').setAttribute('aria-label', 'Weather');
 // Layer chips: a quick tap switches the layer on or off; holding the chip opens its popup.
 function bindLayerChip(b, id) {
@@ -413,7 +427,10 @@ function updateChips() {
     const icon = document.createElement('i');
     icon.className = `ti ${CHIP_ICON[id] ?? 'ti-circle-dot'}`;
     icon.setAttribute('aria-hidden', 'true');
-    chip.replaceChildren(icon, document.createTextNode(` ${text}`));
+    const name = Object.assign(document.createElement('span'), {className: 'chip-name', textContent: SHORT[id]});
+    const val = Object.assign(document.createElement('span'), {className: 'chip-val', textContent: text});
+    chip.replaceChildren(icon, name, val);
+    chip.classList.toggle('is-off', text === 'off');
     chip.setAttribute('aria-label', `${SHORT[id]} ${text}`);
   }
 }

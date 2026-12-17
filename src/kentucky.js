@@ -1,7 +1,7 @@
 // Does an aircraft fly over Kentucky? A rough box around the state (it also takes in some of the
 // land just across the borders). Uses the known route when there is one, otherwise the heading
 // projected forward for an hour at the current ground speed.
-import {greatCircle} from './route.js?v=42';
+import {greatCircle} from './route.js?v=43';
 
 export const KY = {minLat: 36.5, maxLat: 39.15, minLng: -89.6, maxLng: -81.9};
 const RAD = Math.PI / 180;
