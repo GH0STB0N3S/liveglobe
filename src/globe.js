@@ -1,21 +1,33 @@
 // Wraps globe.gl. Only this module touches the library's global.
-import {escapeHtml} from './util.js?v=16';
+import {escapeHtml} from './util.js?v=17';
 
-// A small arrow that points along the aircraft's heading. Built with DOM calls only.
+// Outline icon per data kind (Tabler webfont, loaded in index.html).
+const KIND_ICON = {plane: 'ti-plane', quake: 'ti-wave-sine', alert: 'ti-alert-triangle', iss: 'ti-satellite'};
+
+// One outline icon per map point. Aircraft are rotated to their heading; tapping opens the popup.
+function markerIcon(d, onPlaneClick, onPointClick) {
+  if (d.kind !== 'plane') {
+    const i = document.createElement('i');
+    i.className = `ti ${KIND_ICON[d.kind] ?? 'ti-circle-dot'} marker-icon`;
+    i.style.color = '#9bffb8';
+    i.setAttribute('aria-hidden', 'true');
+    i.addEventListener('click', (e) => { e.stopPropagation(); onPointClick(d); });
+    const w = document.createElement('div');
+    w.style.cssText = 'pointer-events:auto;cursor:pointer;padding:6px;margin:-6px;';
+    w.append(i);
+    return w;
+  }
+  return planeIcon(d, onPlaneClick);
+}
+
+// Aircraft marker: outline plane icon rotated to the heading. Built with DOM calls only.
 function planeIcon(d, onPlaneClick) {
-  const NS = 'http://www.w3.org/2000/svg';
   const wrap = document.createElement('div');
-  wrap.style.cssText = 'pointer-events:auto;cursor:pointer;padding:6px;margin:-6px;display:flex;align-items:center;'; 
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('width', '16');
-  svg.setAttribute('height', '16');
-  svg.style.transform = `rotate(${d.track}deg)`;
-  const path = document.createElementNS(NS, 'path');
-  path.setAttribute('d', 'M12 2 L18 21 L12 17 L6 21 Z');
-  path.setAttribute('fill', '#ffe066');
-  svg.append(path);
-  wrap.append(svg);
+  wrap.style.cssText = 'pointer-events:auto;cursor:pointer;padding:6px;margin:-6px;display:flex;align-items:center;';
+  const i = document.createElement('i');
+  i.className = 'ti ti-plane marker-icon';
+  i.style.transform = `rotate(${d.track}deg)`;
+  wrap.append(i);
   // Callout: callsign and flight level. Shown only when the globe is zoomed in (see setLabelsForAltitude).
   const tag = document.createElement('span');
   tag.className = 'plane-tag';
@@ -67,7 +79,7 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
     .htmlLat('lat')
     .htmlLng('lng')
     .htmlAltitude('alt')
-    .htmlElement((d) => planeIcon(d, onPlaneClick))
+    .htmlElement((d) => markerIcon(d, onPlaneClick, onPointClick))
     .onPointClick((p) => onPointClick(p));
 
   // Dashed flight arcs from origin to destination, in the mockup's yellow.
@@ -98,8 +110,9 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
     },
     setData(points, polygons) {
       const planes = points.filter((p) => p.kind === 'plane').slice(0, 300);
-      world.pointsData(points.filter((p) => p.kind !== 'plane'));
-      world.htmlElementsData(planes);
+      const others = points.filter((p) => p.kind !== 'plane').slice(0, 200);
+      world.pointsData([]);
+      world.htmlElementsData([...planes, ...others]);
       world.polygonsData(polygons);
     },
     resize() {

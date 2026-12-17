@@ -1,14 +1,14 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector} from './layers/planes.js?v=16';
-import {layers} from './layers/index.js?v=16';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=16';
-import {renderKeys, renderPanel} from './ui.js?v=16';
-import {fetchJSON} from './feed.js?v=16';
-import {createFlat} from './flat.js?v=16';
-import {createRegion} from './region.js?v=16';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=16';
-import {lookupRoute, knownRoute} from './route.js?v=16';
+import {projectPlane, trackVector} from './layers/planes.js?v=17';
+import {layers} from './layers/index.js?v=17';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=17';
+import {renderKeys, renderPanel} from './ui.js?v=17';
+import {fetchJSON} from './feed.js?v=17';
+import {createFlat} from './flat.js?v=17';
+import {createRegion} from './region.js?v=17';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=17';
+import {lookupRoute, knownRoute} from './route.js?v=17';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -300,6 +300,8 @@ function addChip(id, text, onClick) {
 }
 
 addChip('weather', 'WEATHER', () => openSheet('WEATHER', [], {borrow: [weatherEl]}));
+chips.get('weather').replaceChildren(Object.assign(document.createElement('i'), {className: 'ti ti-cloud-rain', ariaHidden: 'true'}));
+chips.get('weather').setAttribute('aria-label', 'Weather');
 // Layer chips: a quick tap switches the layer on or off; holding the chip opens its popup.
 function bindLayerChip(b, id) {
   let timer = null;
@@ -324,12 +326,20 @@ for (const id of Object.keys(SHORT)) {
   }
 }
 
+// Outline icon for each chip (Tabler webfont).
+const CHIP_ICON = {planes: 'ti-plane', quakes: 'ti-wave-sine', alerts: 'ti-alert-triangle', iss: 'ti-satellite', outages: 'ti-wifi-off', weather: 'ti-cloud-rain'};
+
 function updateChips() {
   for (const [id, chip] of chips) {
     if (id === 'weather') continue;
     const n = results.get(id)?.points.length;
     const running = runs.has(id);
-    chip.textContent = `${SHORT[id]} ${n !== undefined ? n : running ? '…' : 'off'}`;
+    const text = n !== undefined ? String(n) : running ? '…' : 'off';
+    const icon = document.createElement('i');
+    icon.className = `ti ${CHIP_ICON[id] ?? 'ti-circle-dot'}`;
+    icon.setAttribute('aria-hidden', 'true');
+    chip.replaceChildren(icon, document.createTextNode(` ${text}`));
+    chip.setAttribute('aria-label', `${SHORT[id]} ${text}`);
   }
 }
 

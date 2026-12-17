@@ -26,6 +26,7 @@ export const alerts = {
         alt: 0.01,
         r: level === 'Red' ? 0.9 : level === 'Orange' ? 0.7 : 0.5,
         color: '#ffffff',
+        kind: 'alert',
         label: `${level} ${p.name ?? p.eventtype ?? ''}`.trim(),
       });
     }

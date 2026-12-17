@@ -432,3 +432,7 @@ button.row { cursor: pointer; }
 /* Aircraft callouts: hidden at world scale, shown when the globe is zoomed in. */
 .plane-tag { display: none; margin-left: 4px; font: 10px ui-monospace, Menlo, monospace; color: #9bffb8; white-space: nowrap; text-shadow: 0 0 2px #000, 0 0 2px #000; pointer-events: none; }
 #globe.labels-on .plane-tag { display: inline; }
+
+/* Map markers and chip icons: outline icons from the Tabler webfont. */
+.marker-icon { font-size: 16px; line-height: 1; color: #ffe066; text-shadow: 0 0 2px #000; display: inline-block; }
+.chip .ti { font-size: 16px; vertical-align: -3px; margin-right: 4px; }
