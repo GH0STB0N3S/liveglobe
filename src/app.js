@@ -83,7 +83,7 @@ const panel = renderPanel(document.getElementById('panel'), layers, {
 
 const flatEl = document.getElementById('flat');
 let flatMode = false;
-const flat = tryInit('zoom view', () => createFlat(flatEl, {onExit: () => leaveFlat()}));
+const flat = tryInit('zoom view', () => createFlat(flatEl, {onExit: () => leaveFlat(), onProblem: problem}));
 
 // Zoom from globe altitude to a Leaflet zoom level (about 3 to 9).
 function zoomFor(altitude) {
@@ -101,6 +101,7 @@ function glitch(el) {
 function enterFlat(pov) {
   if (!flat) return;
   flatMode = true;
+  document.getElementById('globe').style.visibility = 'hidden';
   flat.show(pov.lat, pov.lng, zoomFor(pov.altitude));
   glitch(flatEl);
 }
@@ -110,6 +111,7 @@ function leaveFlat() {
   flatMode = false;
   const c = flat?.center() ?? {lat: 0, lng: 0};
   flat?.hide();
+  document.getElementById('globe').style.visibility = 'visible';
   globe?.zoomTo(c.lat, c.lng, 2.2, 0);
   glitch(document.getElementById('globe'));
 }

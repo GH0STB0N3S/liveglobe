@@ -11,7 +11,7 @@ const GIBS_TILES =
 
 const MIN_ZOOM = 2;
 
-export function createFlat(container, {onExit}) {
+export function createFlat(container, {onExit, onProblem = () => {}}) {
   const L = window.L;
   if (!L) throw new Error('Leaflet did not load');
 
@@ -22,7 +22,14 @@ export function createFlat(container, {onExit}) {
     maxZoom: 9,
     worldCopyJump: true,
   });
-  L.tileLayer(GIBS_TILES, {maxZoom: 9}).addTo(map);
+  const tiles = L.tileLayer(GIBS_TILES, {maxZoom: 9}).addTo(map);
+  let reported = false;
+  tiles.on('tileerror', (e) => {
+    if (!reported) {
+      reported = true;
+      onProblem(`NASA tile failed: ${e.coords ? e.coords.z : '?'}/${e.coords ? e.coords.x : '?'} ${e.tile?.src ?? ''}`);
+    }
+  });
   const pointLayer = L.layerGroup().addTo(map);
   const shapeLayer = L.layerGroup().addTo(map);
 
@@ -35,8 +42,8 @@ export function createFlat(container, {onExit}) {
     show(lat, lng, zoom) {
       active = true;
       container.style.display = 'block';
-      map.invalidateSize();
       map.setView([lat, lng], zoom, {animate: false});
+      requestAnimationFrame(() => map.invalidateSize());
     },
     hide() {
       active = false;

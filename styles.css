@@ -197,7 +197,7 @@ body {
 
 #keys,
 #panel {
-  z-index: 2;
+  z-index: 10;
   background: var(--card);
   border: 1px solid var(--line);
 }
@@ -288,11 +288,11 @@ body {
 }
 
 @keyframes glitch {
-  0% { transform: translate(-3px, 1px) skewX(4deg); filter: contrast(1.4); }
-  25% { transform: translate(3px, -1px) skewX(-3deg); opacity: 0.7; }
-  50% { transform: translate(-1px, 0); filter: brightness(1.6); }
-  75% { transform: translate(1px, 1px); opacity: 0.8; }
-  100% { transform: none; opacity: 1; filter: none; }
+  0% { transform: translate(-3px, 1px); opacity: 0.6; }
+  25% { transform: translate(3px, -1px); opacity: 0.8; }
+  50% { transform: translate(-1px, 0); opacity: 0.7; }
+  75% { transform: translate(1px, 1px); opacity: 0.9; }
+  100% { transform: none; opacity: 1; }
 }
 
 /* Monochrome TV look: display type on headings, grid lines behind panels. */
