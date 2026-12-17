@@ -30,7 +30,7 @@ test('details show the callsign, and the minimum refresh is 5 seconds', () => {
   const p = {fixAt: 1000, info: {callsign: 'DAL123', type: 'B738', altitudeFt: 32000, speedKt: 450, track: 270}};
   const lines = infoLines(p, 6000);
   assert.equal(lines[0], 'DAL123 · B738');
-  assert.ok(lines.includes('last lookup 5 s ago (position estimated since)'));
-  assert.equal(REFRESH_MIN_S, 5);
-  assert.ok(lines.some((l) => l.startsWith('minimum refresh 5 s')));
+  assert.ok(lines.includes('snapshot 5 s old (position estimated since)'));
+  assert.equal(REFRESH_MIN_S, 300);
+  assert.ok(lines.some((l) => l.startsWith('minimum refresh 5 min')));
 });

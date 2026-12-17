@@ -1,14 +1,15 @@
 // Plane radar box on the weather page: aircraft within about 25 miles of the user.
 // One lookup when location is allowed; the refresh icon asks again. Between lookups each dot moves
 // along its last track and speed, redrawn once a second. Tap a dot for its details.
-import {fetchJSON} from './feed.js?v=51';
-import {radarPoint, hitPlane, infoLines, REFRESH_MIN_S} from './radar-math.js?v=51';
-import {projectPlane} from './layers/planes.js?v=51';
+import {fetchJSON} from './feed.js?v=52';
+import {radarPoint, hitPlane, infoLines, REFRESH_MIN_S} from './radar-math.js?v=52';
+import {projectPlane} from './layers/planes.js?v=52';
 
 const RADIUS_NM = 22; // about 25 miles
 const RADIUS_KM = RADIUS_NM * 1.852;
-// Your Cloudflare Worker (proxy/worker.js). It forwards the lookup and adds the browser access headers.
-const WORKER = 'https://liveglobe-proxy.dillon-hildebrant.workers.dev';
+// The aircraft snapshot saved every 5 minutes by .github/workflows/aircraft-feed.yml (over Kentucky, 200 nm).
+// The phone picks out planes within 25 miles itself, so your position is never sent.
+const SNAPSHOT = 'https://raw.githubusercontent.com/GH0STB0N3S/liveglobe/data/planes.json';
 const TICK_MS = 1000;
 
 export function createPlaneRadar(host) {
@@ -147,10 +148,8 @@ export function createPlaneRadar(host) {
     refresh.disabled = true;
     status.textContent = 'loading planes…';
     try {
-      // Rounded to about 100 m, same as the place lookup. The position is sent for this request only.
-      const url = `${WORKER}/v2/point/${centre.lat.toFixed(3)}/${centre.lng.toFixed(3)}/${RADIUS_NM}`;
-      const json = await fetchJSON(url);
-      const fixAt = Date.now();
+      const json = await fetchJSON(SNAPSHOT);
+      const fixAt = (Number(json.now) || Date.now() / 1000) * 1000; // when the snapshot was taken
       planes = (json.aircraft ?? json.ac ?? [])
         .filter((a) => Number.isFinite(a.lat) && Number.isFinite(a.lon))
         .map((a) => ({
@@ -169,7 +168,7 @@ export function createPlaneRadar(host) {
           },
         }));
       const inside = planes.filter((p) => radarPoint(p.lat, p.lng, centre, RADIUS_KM)).length;
-      status.textContent = `${inside} aircraft in range · looked up ${new Date(fixAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`;
+      status.textContent = `${inside} aircraft in range · snapshot ${new Date(fixAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`;
       draw();
       ensureTimer();
       if (selectedKey) showInfo();

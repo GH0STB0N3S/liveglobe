@@ -1,6 +1,6 @@
 // Flight routes by callsign, from adsbdb (no key). ADS-B does not carry origin or destination,
 // so each callsign is looked up once and cached. null means "not in the database".
-import {fetchJSON} from './feed.js?v=51';
+import {fetchJSON} from './feed.js?v=52';
 
 const cache = new Map(); // callsign -> {origin, destination} | null
 

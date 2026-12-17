@@ -1,6 +1,6 @@
 // Plain maths for the plane radar box. No imports, so it can be tested on its own.
 const KM_PER_DEG = 111.32;
-export const REFRESH_MIN_S = 5;
+export const REFRESH_MIN_S = 300; // the saved snapshot updates every 5 minutes
 
 // Returns {x, y} in -1..1 (x right, y down) from the centre, or null when the aircraft is beyond `radiusKm`.
 export function radarPoint(lat, lng, centre, radiusKm) {
@@ -32,7 +32,7 @@ export function infoLines(p, now, refreshS = REFRESH_MIN_S) {
     `altitude ${i.altitudeFt ?? '?'} ft`,
     `speed ${i.speedKt ?? '?'} kt`,
     `heading ${i.track ?? '?'}°`,
-    `last lookup ${age} s ago (position estimated since)`,
-    `minimum refresh ${refreshS} s (adsb.lol publishes no limit)`,
+    `snapshot ${age} s old (position estimated since)`,
+    `minimum refresh ${Math.round(refreshS / 60)} min (the saved snapshot updates every 5 min)`,
   ];
 }
