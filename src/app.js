@@ -1,15 +1,15 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=22';
-import {crossesKentucky} from './kentucky.js?v=22';
-import {layers} from './layers/index.js?v=22';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=22';
-import {renderKeys, renderPanel} from './ui.js?v=22';
-import {fetchJSON} from './feed.js?v=22';
-import {createFlat} from './flat.js?v=22';
-import {createRegion} from './region.js?v=22';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=22';
-import {lookupRoute, knownRoute} from './route.js?v=22';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=23';
+import {crossesKentucky} from './kentucky.js?v=23';
+import {layers} from './layers/index.js?v=23';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=23';
+import {renderKeys, renderPanel} from './ui.js?v=23';
+import {fetchJSON} from './feed.js?v=23';
+import {createFlat} from './flat.js?v=23';
+import {createRegion} from './region.js?v=23';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=23';
+import {lookupRoute, knownRoute} from './route.js?v=23';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -193,9 +193,19 @@ locateBtn.addEventListener('click', () => {
       locateBtn.textContent = '▲';
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
-      // In the zoom view the globe is hidden, so move the zoom view itself.
-      if (flatMode) flat?.show(lat, lng, zoomFor(0.4));
-      else globe?.zoomTo(lat, lng, 0.4); // a close, flat view over the spot
+      // Mark the spot, then go straight to a close view over it (the zoom view, at LOCATE_ZOOM).
+      userPoint = {lat, lng, alt: 0.01, r: 0.12, color: '#9bffb8', kind: 'me', label: 'You are here', info: null};
+      publish();
+      if (flat) {
+        if (!flatMode) {
+          flatMode = true;
+          document.getElementById('globe').style.visibility = 'hidden';
+          glitch(flatEl);
+        }
+        flat.show(lat, lng, LOCATE_ZOOM);
+      } else {
+        globe?.zoomTo(lat, lng, 0.15);
+      }
       // One scan of planes near this spot. The position is used for this request only.
       panel.setValues('planes', {lat: lat.toFixed(4), lon: lng.toFixed(4)});
       document.getElementById('on-planes').checked = true;
@@ -398,6 +408,8 @@ let lastOthers = []; // non-plane points, always shown
 let lastPlanes = []; // every plane in the latest scan
 let shownPlanes = []; // what is drawn now, for the current zoom band
 let zoomBand = 'far'; // far, high, mid or low: set by how close the globe is
+const LOCATE_ZOOM = 10; // zoom-view level for the LOCATE button: street scale
+let userPoint = null; // your spot after LOCATE: drawn as a marker, never sent anywhere
 
 // Zoom bands: far = top 10; high = planes above 30,000 ft; mid and low = planes in that height zone that fly over Kentucky.
 function bandOf(altitude) {
@@ -445,6 +457,7 @@ function publish() {
   lastPoints = points;
   lastPolygons = polygons;
   lastOthers = points.filter((p) => p.kind !== 'plane');
+  if (userPoint) lastOthers.push(userPoint);
   lastPlanes = points.filter((p) => p.kind === 'plane');
   shownPlanes = filterBand(zoomBand);
   drawAll();

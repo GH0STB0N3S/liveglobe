@@ -1,8 +1,8 @@
 // Wraps globe.gl. Only this module touches the library's global.
-import {escapeHtml} from './util.js?v=22';
+import {escapeHtml} from './util.js?v=23';
 
 // Outline icon per data kind (Tabler webfont, loaded in index.html).
-const KIND_ICON = {plane: 'ti-plane', quake: 'ti-wave-sine', alert: 'ti-alert-triangle', iss: 'ti-satellite'};
+const KIND_ICON = {plane: 'ti-plane', quake: 'ti-wave-sine', alert: 'ti-alert-triangle', iss: 'ti-satellite', me: 'ti-current-location'};
 
 // One outline icon per map point. Aircraft are rotated to their heading; tapping opens the popup.
 function markerIcon(d, onPlaneClick, onPointClick) {

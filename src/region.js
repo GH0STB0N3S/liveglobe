@@ -1,6 +1,6 @@
 // Weather panel for the middle of the view, from Open-Meteo (no API key).
 // More rows appear as you zoom in (detail 1).
-import {fetchJSON} from './feed.js?v=22';
+import {fetchJSON} from './feed.js?v=23';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 
