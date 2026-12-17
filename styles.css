@@ -77,19 +77,12 @@ body {
   font-size: 12px;
 }
 
-.satellite {
-  left: auto;
-  right: 12px;
-  top: auto;
-  bottom: calc(10px + env(safe-area-inset-bottom));
-}
-
 #panel {
   position: fixed;
   left: 0;
   bottom: 0;
-  max-width: 320px;
-  max-height: 55vh;
+  max-width: 270px;
+  max-height: 34vh;
   overflow: auto;
   box-sizing: border-box;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
@@ -101,6 +94,17 @@ body {
 #panel h1 {
   margin: 0 0 6px;
   font-size: 15px;
+  cursor: pointer;
+  user-select: none;
+}
+
+#panel.collapsed {
+  max-height: none;
+  padding-bottom: calc(6px + env(safe-area-inset-bottom));
+}
+
+#panel.collapsed > :not(h1) {
+  display: none;
 }
 
 .row {

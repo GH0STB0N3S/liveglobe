@@ -78,7 +78,8 @@ function start(id) {
       if (run.controller.signal.aborted) return;
       const data = layer.parse(json);
       results.set(id, data);
-      const count = data.summary ?? `${data.points.length + data.polygons.length} items`;
+      const n = data.points.length + data.polygons.length;
+      const count = data.summary ?? `${n} ${n === 1 ? 'item' : 'items'}`;
       panel.setStatus(id, `ok ${new Date().toLocaleTimeString()} · ${count}`);
       publish();
     } catch (err) {

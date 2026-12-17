@@ -10,6 +10,8 @@ export function createGlobe(container) {
 
   const world = GlobeFactory()(container)
     .backgroundColor('rgba(0,0,0,0)')
+    // NASA Blue Marble texture, served from jsDelivr (CORS enabled), the same host as globe.gl.
+    .globeImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg')
     .atmosphereColor('#4aa3ff')
     .showAtmosphere(true)
     .pointLat('lat')

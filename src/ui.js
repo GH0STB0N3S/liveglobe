@@ -46,7 +46,23 @@ export function renderKeys(root, defs, onSave) {
 }
 
 export function renderPanel(root, layers, handlers) {
-  root.replaceChildren(el('h1', null, 'Live Globe'));
+  const title = el('h1', null, 'Live Globe ▾');
+  title.tabIndex = 0;
+  title.setAttribute('role', 'button');
+  title.setAttribute('aria-expanded', 'true');
+  const toggle = () => {
+    const collapsed = root.classList.toggle('collapsed');
+    title.textContent = collapsed ? 'Live Globe ▸' : 'Live Globe ▾';
+    title.setAttribute('aria-expanded', String(!collapsed));
+  };
+  title.addEventListener('click', toggle);
+  title.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggle();
+    }
+  });
+  root.replaceChildren(title);
   const rows = new Map();
 
   for (const layer of layers) {
