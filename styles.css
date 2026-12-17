@@ -553,3 +553,18 @@ button.row { cursor: pointer; }
 .wx-pin-unit { font-size: 11px; font-weight: 600; opacity: 0.9; }
 .wx-wind-legend { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 .wx-full-wind { position: relative; overflow: hidden; background: linear-gradient(160deg, #2f73d6, #4b93e8); border-color: transparent; color: #fff; }
+
+/* Weather/News switch, local news box, story cards (v35) */
+.wx-tabs { display: flex; margin: 0 0 12px; border: 1px solid var(--mon-line); background: rgba(0, 0, 0, 0.55); }
+.wx-tab { flex: 1 1 0; font: inherit; font-size: 13px; letter-spacing: 0.06em; padding: 10px 0; color: var(--mon); background: transparent; border: 0; cursor: pointer; }
+.wx-tab + .wx-tab { border-left: 1px solid var(--mon-line); }
+.wx-tab[aria-selected="true"] { background: rgba(155, 255, 184, 0.18); font-weight: 700; }
+.wx-pane[hidden] { display: none; }
+.wx-local { grid-column: 1 / span 2; padding: 10px; background: rgba(0, 0, 0, 0.55); border: 1px solid var(--mon-line); }
+.wx-local-btn { font: inherit; font-size: 12px; margin-top: 8px; padding: 8px 12px; color: var(--mon); background: rgba(155, 255, 184, 0.11); border: 2px solid rgba(155, 255, 184, 0.6); border-radius: 40px; cursor: pointer; }
+.wx-local-btn:disabled { opacity: 0.5; }
+.wx-local-status { font-size: 11px; margin-top: 8px; opacity: 0.85; }
+.wx-stories { margin-top: 6px; }
+.wx-story { display: block; padding: 8px 0; border-top: 1px solid var(--mon-line); color: var(--mon); text-decoration: none; }
+.wx-story-title { font-size: 13px; }
+.wx-story-meta { font-size: 10px; margin-top: 3px; opacity: 0.75; }
