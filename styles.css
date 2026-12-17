@@ -466,3 +466,6 @@ button.row { cursor: pointer; }
 
 /* The globe sits inside the frame, clear of the top bar and the bottom chips, so its edge stays visible. */
 #globe { top: 14vh; bottom: 17vh; left: 8vw; right: 8vw; }
+
+/* Starfield behind everything; the globe and the zoom view sit on top of it. */
+#stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
