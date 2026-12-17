@@ -1,8 +1,8 @@
 // Flat map shown when the globe is zoomed in. Satellite imagery (EOX Sentinel-2 cloudless)
 // with RainViewer radar on top. Layer points and alert shapes are drawn on it too.
 // Leaflet is loaded by a script tag in index.html.
-import {fetchJSON} from './feed.js?v=48';
-import {greatCircle} from './route.js?v=48';
+import {fetchJSON} from './feed.js?v=49';
+import {greatCircle} from './route.js?v=49';
 
 const EOX_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg';
 const EOX_ATTRIBUTION = 'Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)';

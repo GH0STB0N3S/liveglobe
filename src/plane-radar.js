@@ -1,9 +1,9 @@
 // Plane radar box on the weather page: aircraft within about 25 miles of the user.
 // One lookup when location is allowed; the refresh icon asks again. Between lookups each dot moves
 // along its last track and speed, redrawn once a second. Tap a dot for its details.
-import {fetchJSON} from './feed.js?v=48';
-import {radarPoint, hitPlane, infoLines, REFRESH_MIN_S} from './radar-math.js?v=48';
-import {projectPlane} from './layers/planes.js?v=48';
+import {fetchJSON} from './feed.js?v=49';
+import {radarPoint, hitPlane, infoLines, REFRESH_MIN_S} from './radar-math.js?v=49';
+import {projectPlane} from './layers/planes.js?v=49';
 
 const RADIUS_NM = 22; // about 25 miles
 const RADIUS_KM = RADIUS_NM * 1.852;

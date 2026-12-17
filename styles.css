@@ -616,7 +616,6 @@ button.row { cursor: pointer; }
   background: radial-gradient(ellipse 260px 260px at 16% 12%, rgba(84, 110, 104, 0.9), transparent 70%), radial-gradient(ellipse 300px 300px at 92% 28%, rgba(128, 96, 60, 0.85), transparent 70%),
     radial-gradient(ellipse 280px 280px at 20% 60%, rgba(92, 76, 110, 0.8), transparent 70%), radial-gradient(ellipse 260px 260px at 80% 84%, rgba(120, 72, 60, 0.85), transparent 70%), #161413; }
 #weather-screen .wx-tile, #weather-screen .wx-head, #weather-screen .wx-local, #weather-screen .wx-tabs { background-color: rgba(20, 18, 17, 0.45); border-color: rgba(238, 230, 214, 0.25); }
-#weather-screen .wx-tile, #weather-screen .wx-head, #weather-screen .wx-local { background-image: none; }
 #weather-screen .wx-now, #weather-screen .wx-tab, #weather-screen .wx-tile-title, #weather-screen .wx-cond-temp { color: #eee6d6; }
 #weather-screen .wx-tab[aria-selected="true"] { background: rgba(238, 230, 214, 0.18); }
 #weather-screen .wx-status, #weather-screen .wx-feels, #weather-screen .wx-hilo, #weather-screen .wx-caption, #weather-screen .wx-story-meta, #weather-screen .wx-local-status { color: #a59e92; }
@@ -647,3 +646,12 @@ body.globe-on #glayers-wrap { display: flex; }
 .wx-plane-info[hidden] { display: none; }
 .wx-plane-first { font-size: 12px; }
 .wx-plane-close { position: absolute; top: 4px; right: 6px; font-size: 16px; line-height: 1; color: var(--mon); background: none; border: 0; cursor: pointer; }
+
+/* Glass and grid (v49): light frost, the grid inlay visible on every weather box. Wind keeps its blue. */
+#weather-screen .wx-tile:not(.wx-wind), #weather-screen .wx-head, #weather-screen .wx-local {
+  background-color: rgba(20, 18, 17, 0.3);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  background-image: linear-gradient(rgba(238, 230, 214, 0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(238, 230, 214, 0.2) 1px, transparent 1px);
+  background-size: 8px 8px;
+}
