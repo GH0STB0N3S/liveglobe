@@ -1,17 +1,17 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=43';
-import {crossesKentucky} from './kentucky.js?v=43';
-import {startStars} from './stars.js?v=43';
-import {createWeatherScreen} from './weather-screen.js?v=43';
-import {layers} from './layers/index.js?v=43';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=43';
-import {renderKeys, renderPanel} from './ui.js?v=43';
-import {fetchJSON} from './feed.js?v=43';
-import {createFlat} from './flat.js?v=43';
-import {createRegion} from './region.js?v=43';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=43';
-import {lookupRoute, knownRoute} from './route.js?v=43';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=44';
+import {crossesKentucky} from './kentucky.js?v=44';
+import {startStars} from './stars.js?v=44';
+import {createWeatherScreen} from './weather-screen.js?v=44';
+import {layers} from './layers/index.js?v=44';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=44';
+import {renderKeys, renderPanel} from './ui.js?v=44';
+import {fetchJSON} from './feed.js?v=44';
+import {createFlat} from './flat.js?v=44';
+import {createRegion} from './region.js?v=44';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=44';
+import {lookupRoute, knownRoute} from './route.js?v=44';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -180,11 +180,22 @@ const wxLocateBtn = document.getElementById('locate');
 function showGlobe() {
   wxScreen.classList.add('away');
   wxBackBtn.hidden = false;
+  document.body.classList.add('globe-on'); // shows the layers tab on the globe only
 }
 function showWeather() {
   wxScreen.classList.remove('away');
   wxBackBtn.hidden = true;
+  document.body.classList.remove('globe-on');
 }
+// Layers tab on the globe: tap to open the layer squares, tap again to close.
+const glTab = document.getElementById('glayers-tab');
+const glPanel = document.getElementById('glayers');
+glTab.addEventListener('click', () => {
+  const open = glPanel.hidden;
+  glPanel.hidden = !open;
+  glTab.setAttribute('aria-expanded', String(open));
+  glTab.textContent = open ? '◂' : '▸';
+});
 wxBackBtn.addEventListener('click', showWeather);
 // MENU view picker: Globe, Weather or News. Picking one closes the menu so the view shows.
 const viewBtns = new Map([['globe', document.getElementById('view-globe')], ['weather', document.getElementById('view-weather')], ['news', document.getElementById('view-news')]]);

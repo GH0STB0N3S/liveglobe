@@ -465,7 +465,7 @@ button.row { cursor: pointer; }
 }
 
 /* The globe sits inside the frame, clear of the top bar and the bottom chips, so its edge stays visible. */
-#globe { top: 14vh; bottom: 17vh; left: 8vw; right: 8vw; }
+#globe { top: 6px; bottom: 6px; left: 6px; right: 6px; } /* same box as the trim frame, so the globe reaches its edge */
 
 /* Starfield behind everything; the globe and the zoom view sit on top of it. */
 #stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
@@ -621,3 +621,15 @@ button.row { cursor: pointer; }
 #weather-screen .wx-tab[aria-selected="true"] { background: rgba(238, 230, 214, 0.18); }
 #weather-screen .wx-status, #weather-screen .wx-feels, #weather-screen .wx-hilo, #weather-screen .wx-caption, #weather-screen .wx-story-meta, #weather-screen .wx-local-status { color: #a59e92; }
 #weather-screen .wx-story { background: rgba(20, 18, 17, 0.45); border-color: rgba(238, 230, 214, 0.25); color: #eee6d6; }
+
+/* MENU v3 (v44): layer squares live in a vertical panel on the globe, opened by the side tab. */
+#glayers-wrap { display: none; position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 8; align-items: center; }
+body.globe-on #glayers-wrap { display: flex; }
+#glayers { display: flex; flex-direction: column; gap: 8px; padding: 8px; background: rgba(0, 0, 0, 0.7); border: 1px solid var(--mon-line); border-left: 0; }
+#glayers[hidden] { display: none; }
+#glayers .menu-label { font-size: 10px; letter-spacing: 2px; color: var(--mon-dim); text-align: center; }
+#glayers-tab { width: 22px; height: 64px; padding: 0; font: 14px "Share Tech Mono", ui-monospace, Menlo, monospace; color: var(--mon); background: rgba(0, 0, 0, 0.7); border: 1px solid var(--mon-line); border-left: 0; border-radius: 0 12px 12px 0; cursor: pointer; }
+#glayers #bar { display: flex; flex-direction: column; gap: 8px; position: static; left: auto; right: auto; bottom: auto; z-index: auto; overflow: visible; }
+#glayers #bar .chip { width: 64px; height: 64px; aspect-ratio: auto; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px; font-size: 9px; white-space: normal; text-align: center; border: 1px solid var(--mon-line); background: rgba(0, 0, 0, 0.6); }
+#glayers #bar .chip i { font-size: 20px; }
+#glayers #bar .chip.is-off { opacity: 0.45; }
