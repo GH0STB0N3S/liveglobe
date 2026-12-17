@@ -1,15 +1,15 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=24';
-import {crossesKentucky} from './kentucky.js?v=24';
-import {layers} from './layers/index.js?v=24';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=24';
-import {renderKeys, renderPanel} from './ui.js?v=24';
-import {fetchJSON} from './feed.js?v=24';
-import {createFlat} from './flat.js?v=24';
-import {createRegion} from './region.js?v=24';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=24';
-import {lookupRoute, knownRoute} from './route.js?v=24';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=25';
+import {crossesKentucky} from './kentucky.js?v=25';
+import {layers} from './layers/index.js?v=25';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=25';
+import {renderKeys, renderPanel} from './ui.js?v=25';
+import {fetchJSON} from './feed.js?v=25';
+import {createFlat} from './flat.js?v=25';
+import {createRegion} from './region.js?v=25';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=25';
+import {lookupRoute, knownRoute} from './route.js?v=25';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -181,16 +181,17 @@ const keyBox = renderKeys(document.getElementById('keys'), KEY_DEFS, (keyId, val
 });
 for (const def of KEY_DEFS) keyBox.showSaved(def.id, getKey(def.id) !== '');
 
+const LOCATE_LABEL = '◎ Zoom to me';
 const locateBtn = document.getElementById('locate');
 locateBtn.addEventListener('click', () => {
   if (!navigator.geolocation) {
     problem('location: this browser cannot give a position');
     return;
   }
-  locateBtn.textContent = '…'; // visible feedback: iPhones do not show the title tooltip
+  locateBtn.textContent = 'LOCATING…'; // visible feedback: iPhones do not show the title tooltip
   navigator.geolocation.getCurrentPosition(
     (pos) => {
-      locateBtn.textContent = '▲';
+      locateBtn.textContent = LOCATE_LABEL;
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
       // Mark the spot, then go straight to a close view over it (the zoom view, at LOCATE_ZOOM).
@@ -212,7 +213,7 @@ locateBtn.addEventListener('click', () => {
       setLayerOn('planes', true);
     },
     (err) => {
-      locateBtn.textContent = '▲';
+      locateBtn.textContent = LOCATE_LABEL;
       problem(`location: ${err?.message || 'denied or unavailable'} (allow location for this site in Settings)`);
     },
     {enableHighAccuracy: false, timeout: 15000, maximumAge: 600000},
