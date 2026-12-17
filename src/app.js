@@ -1,14 +1,14 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector} from './layers/planes.js?v=19';
-import {layers} from './layers/index.js?v=19';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=19';
-import {renderKeys, renderPanel} from './ui.js?v=19';
-import {fetchJSON} from './feed.js?v=19';
-import {createFlat} from './flat.js?v=19';
-import {createRegion} from './region.js?v=19';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=19';
-import {lookupRoute, knownRoute} from './route.js?v=19';
+import {projectPlane, trackVector, pickInteresting} from './layers/planes.js?v=20';
+import {layers} from './layers/index.js?v=20';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=20';
+import {renderKeys, renderPanel} from './ui.js?v=20';
+import {fetchJSON} from './feed.js?v=20';
+import {createFlat} from './flat.js?v=20';
+import {createRegion} from './region.js?v=20';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=20';
+import {lookupRoute, knownRoute} from './route.js?v=20';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -191,7 +191,7 @@ locateBtn.addEventListener('click', () => {
     (pos) => {
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
-      globe?.zoomTo(lat, lng);
+      globe?.zoomTo(lat, lng, 0.4); // a close, flat view over the spot
       locateBtn.title = 'Zoomed to you';
       // One scan of planes near this spot. The position is used for this request only.
       panel.setValues('planes', {lat: lat.toFixed(4), lon: lng.toFixed(4)});
@@ -275,6 +275,13 @@ function leaveFlat() {
 
 globe?.onChange((pov) => {
   setLabelsForAltitude(document.getElementById('globe'), pov.altitude);
+  // Far out: only the interesting planes. Zoomed in: every plane in the scan.
+  const far = pov.altitude >= 0.8;
+  if (far !== zoomFar) {
+    zoomFar = far;
+    shownPlanes = zoomFar ? pickInteresting(lastPlanes, 10) : lastPlanes;
+    drawAll();
+  }
   if (!flatMode && pov.altitude < 0.5) enterFlat(pov);
   if (!flatMode && pov.altitude < 2) region.update(pov.lat, pov.lng, pov.altitude < 0.2 ? 1 : 0);
   else region.hide();
@@ -383,11 +390,25 @@ document.getElementById('menu-btn').addEventListener('click', () => {
 // ---- Merging results ----
 let lastPoints = [];
 let lastPolygons = [];
+let lastOthers = []; // non-plane points, always shown
+let lastPlanes = []; // every plane in the latest scan
+let shownPlanes = []; // what is drawn now: the top list from far away, all planes when zoomed in
+let zoomFar = true; // true while the globe is zoomed out to a world view
 let moveTimer = null;
 
 // Draws the merged layers. Planes are moved along their track between polls.
+// Saves the latest scan on this phone only: the top planes, with no position of yours.
+function saveScan(planePts) {
+  try {
+    const top = pickInteresting(planePts, 10).map((p) => ({...p.info}));
+    localStorage.setItem('lg_last_scan', JSON.stringify({at: new Date().toISOString(), count: planePts.length, top}));
+  } catch (err) {
+    console.warn('saveScan failed', err); // nothing else depends on the save, so the map carries on
+  }
+}
+
 function drawAll(now = Date.now()) {
-  const points = lastPoints.map((p) => (p.kind === 'plane' ? projectPlane(p, now) : p));
+  const points = [...lastOthers, ...shownPlanes].map((p) => (p.kind === 'plane' ? projectPlane(p, now) : p));
   globe?.setData(points, lastPolygons);
   flat?.setData(points, lastPolygons);
 }
@@ -401,6 +422,9 @@ function publish() {
   }
   lastPoints = points;
   lastPolygons = polygons;
+  lastOthers = points.filter((p) => p.kind !== 'plane');
+  lastPlanes = points.filter((p) => p.kind === 'plane');
+  shownPlanes = zoomFar ? pickInteresting(lastPlanes, 10) : lastPlanes;
   drawAll();
   const hasPlanes = points.some((p) => p.kind === 'plane');
   if (hasPlanes && !moveTimer) moveTimer = setInterval(() => drawAll(), 1000);
@@ -451,7 +475,10 @@ function start(id) {
       const count = data.summary ?? `${n} ${n === 1 ? 'item' : 'items'}`;
       setStatus(id, `ok ${new Date().toLocaleTimeString()} · ${count}`);
       publish();
-      if (id === 'planes') resolveRoutes(data.points);
+      if (id === 'planes') {
+        resolveRoutes(data.points);
+        saveScan(data.points);
+      }
     } catch (err) {
       if (run.controller.signal.aborted) return;
       if (err.message === 'HTTP 429') {

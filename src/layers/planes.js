@@ -1,6 +1,6 @@
 // Aircraft within a radius of a center point, from the adsb.lol community feed.
 // Personal, non-commercial use. No API key is needed today; the terms may change.
-import {clamp, toNumber} from '../util.js?v=19';
+import {clamp, toNumber} from '../util.js?v=20';
 
 const API = 'https://api.adsb.lol/v2';
 const FEET_TO_EARTH_RADII = 0.3048 / 6_371_000;
@@ -37,6 +37,39 @@ export function trackVector(p, minutes = 5) {
   const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(brg));
   const lon2 = lon1 + Math.atan2(Math.sin(brg) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
   return {startLat: p.lat, startLng: p.lng, endLat: lat2 / RAD, endLng: ((lon2 / RAD + 540) % 360) - 180};
+}
+
+// Height zones used to pick the planes shown from far away.
+export function zoneOf(feet) {
+  if (feet >= 30000) return 'high';
+  if (feet >= 10000) return 'mid';
+  return 'low';
+}
+
+// The planes worth showing from far away: up to `total`, a quota per height zone (4 high, 3 mid, 3 low).
+// Score = altitude, speed, plus a bonus for an aircraft type that is rare in this scan.
+// Ground traffic is left out. Fills any gap from the other zones so the list still reaches `total`.
+export function pickInteresting(points, total = 10) {
+  const air = points.filter((p) => p.kind === 'plane' && p.info && p.info.altitudeFt > 0);
+  const typeCount = new Map();
+  for (const p of air) typeCount.set(p.info.type, (typeCount.get(p.info.type) ?? 0) + 1);
+  const scored = air
+    .map((p) => {
+      const i = p.info;
+      const rare = i.type && typeCount.get(i.type) <= 2 ? 2 : 0;
+      return {p, score: i.altitudeFt / 10000 + (i.speedKt ?? 0) / 200 + rare, zone: zoneOf(i.altitudeFt)};
+    })
+    .sort((a, b) => b.score - a.score);
+  const quota = {high: 4, mid: 3, low: 3};
+  const picked = [];
+  for (const z of ['high', 'mid', 'low']) {
+    for (const s of scored.filter((x) => x.zone === z).slice(0, quota[z])) picked.push(s);
+  }
+  for (const s of scored) {
+    if (picked.length >= total) break;
+    if (!picked.includes(s)) picked.push(s);
+  }
+  return picked.slice(0, total).map((s) => s.p);
 }
 
 export const planes = {

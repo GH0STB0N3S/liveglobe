@@ -106,3 +106,18 @@ test('util: clamp and toNumber', () => {
   assert.equal(toNumber('12', 0), 12);
   assert.equal(toNumber('abc', 7), 7);
 });
+
+test('pickInteresting: at most 10, no ground traffic, spread across height zones', async () => {
+  const {pickInteresting} = await import('../src/layers/planes.js');
+  const mk = (i, alt, spd, type) => ({kind: 'plane', lat: 0, lng: 0, info: {callsign: `X${i}`, altitudeFt: alt, speedKt: spd, type}});
+  const pts = [];
+  for (let i = 0; i < 30; i++) pts.push(mk(i, 38000 + i, 450, 'B738'));
+  for (let i = 0; i < 10; i++) pts.push(mk(100 + i, 20000 + i, 400, 'A320'));
+  for (let i = 0; i < 10; i++) pts.push(mk(200 + i, 3000 + i, 200, 'C172'));
+  pts.push(mk(300, 0, 0, 'GND'));
+  const out = pickInteresting(pts, 10);
+  assert.equal(out.length, 10);
+  assert.ok(!out.some((p) => p.info.altitudeFt === 0));
+  const zones = new Set(out.map((p) => (p.info.altitudeFt >= 30000 ? 'high' : p.info.altitudeFt >= 10000 ? 'mid' : 'low')));
+  assert.equal(zones.size, 3);
+});
