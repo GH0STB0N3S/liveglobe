@@ -1,7 +1,7 @@
-// Cloudflare Worker: forwards aircraft requests to adsb.lol and adds CORS headers,
+// Cloudflare Worker: forwards aircraft requests to airplanes.live and adds CORS headers,
 // so the browser can read them. Only the point query is allowed (no open proxy).
 // Answers are cached at Cloudflare's edge for 20 s, so many phones share one upstream call.
-const UPSTREAM = 'https://api.adsb.lol';
+const UPSTREAM = 'https://api.airplanes.live';
 const POINT = /^\/v2\/point\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(\d{1,3})$/;
 const TTL_SECONDS = 20;
 
