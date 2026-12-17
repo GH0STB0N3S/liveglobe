@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Share+Tech+Mono&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
-  <link rel="stylesheet" href="styles.css?v=56">
+  <link rel="stylesheet" href="styles.css?v=57">
 </head>
 <body>
   <canvas id="stars" aria-hidden="true"></canvas>
@@ -42,25 +42,20 @@
   <div class="grey-screen" aria-hidden="true"></div>
   <div id="frame" aria-hidden="true"></div>
   <section id="weather-screen" aria-label="Weather"></section>
-  <button id="to-weather" class="wx-back" type="button" hidden>◂ Weather</button>
+  <button id="my-world" class="corner" type="button" aria-label="My world: show the globe">
+    <span class="corner-label">my world</span>
+  </button>
+  <button id="to-dash" class="corner corner-dash off" type="button" aria-label="Dashboard">Dashboard</button>
   <header id="top">
     <span class="brand">LIVE GLOBE</span>
     <span id="utc"></span>
   </header>
-  <button id="menu-btn" class="menu-pill" type="button" aria-expanded="false" aria-controls="stash">MENU</button>
   <section id="sheet" hidden aria-label="Details">
     <div class="sheet-head"><span id="sheet-title"></span><button id="sheet-x" type="button" aria-label="Close">×</button></div>
     <div id="sheet-body"></div>
   </section>
   <div id="stash" hidden>
-    <div class="menu-sec">
-      <div class="menu-label">VIEW</div>
-      <div class="menu-views" role="group" aria-label="View">
-        <button id="view-globe" class="menu-view" type="button" aria-pressed="false">Globe</button>
-        <button id="view-weather" class="menu-view" type="button" aria-pressed="false">Weather</button>
-        <button id="view-news" class="menu-view" type="button" aria-pressed="false">News</button>
-      </div>
-    </div>
+    <div class="settings-head"><span class="menu-label">SETTINGS</span><button id="settings-close" class="settings-close" type="button">CLOSE</button></div>
     <button id="locate" class="locate" type="button" aria-label="Zoom to my location">◎ Zoom to me</button>
     <aside id="panel" aria-label="Layers"></aside>
     <aside id="keys" aria-label="API keys"></aside>
@@ -69,6 +64,6 @@
   </div>
   <script src="https://cdn.jsdelivr.net/npm/globe.gl@2"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script type="module" src="src/app.js?v=56"></script>
+  <script type="module" src="src/app.js?v=57"></script>
 </body>
 </html>

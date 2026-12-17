@@ -1,17 +1,17 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=56';
-import {crossesKentucky} from './kentucky.js?v=56';
-import {startStars} from './stars.js?v=56';
-import {createWeatherScreen} from './weather-screen.js?v=56';
-import {layers} from './layers/index.js?v=56';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=56';
-import {renderKeys, renderPanel} from './ui.js?v=56';
-import {fetchJSON} from './feed.js?v=56';
-import {createFlat} from './flat.js?v=56';
-import {createRegion} from './region.js?v=56';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=56';
-import {lookupRoute, knownRoute} from './route.js?v=56';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=57';
+import {crossesKentucky} from './kentucky.js?v=57';
+import {startStars} from './stars.js?v=57';
+import {createWeatherScreen} from './weather-screen.js?v=57';
+import {layers} from './layers/index.js?v=57';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=57';
+import {renderKeys, renderPanel} from './ui.js?v=57';
+import {fetchJSON} from './feed.js?v=57';
+import {createFlat} from './flat.js?v=57';
+import {createRegion} from './region.js?v=57';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=57';
+import {lookupRoute, knownRoute} from './route.js?v=57';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -173,20 +173,105 @@ function glossary(pairs) {
 
 startStars(document.getElementById('stars'));
 
-// The weather screen is the default view. Its Globe button pans it off to the left to show the globe.
+// The dashboard (weather screen) is the default view. "my world" shrinks the globe into the top-right corner and
+// peels the dashboard away; the Dashboard circle reverses it. Holding either corner button opens settings.
 const wxScreen = document.getElementById('weather-screen');
-const wxBackBtn = document.getElementById('to-weather');
 const wxLocateBtn = document.getElementById('locate');
-function showGlobe() {
-  wxScreen.classList.add('away');
-  wxBackBtn.hidden = false;
-  document.body.classList.add('globe-on'); // shows the layers tab on the globe only
+const worldBtn = document.getElementById('my-world');
+const dashBtn = document.getElementById('to-dash');
+const globeBox = document.getElementById('globe');
+const TIMING = {peel: 600, expand: 800, unpeel: 700}; // ms
+let viewState = 'dash'; // 'dash' or 'globe'
+let busy = false; // true while the peel or expand runs; taps are ignored then
+let cornerTop = 0;
+
+// Corner buttons sit level with the dashboard tabs, on the right.
+function placeCorners() {
+  const tabs = wxScreen.querySelector('.wx-tabs');
+  if (tabs) cornerTop = Math.round(tabs.getBoundingClientRect().top);
+  worldBtn.style.top = dashBtn.style.top = `${cornerTop}px`;
 }
-function showWeather() {
-  wxScreen.classList.remove('away');
-  wxBackBtn.hidden = true;
+// The globe's CSS scale and offset that put the whole globe inside the my-world circle.
+function aimGlobe() {
+  const ring = worldBtn.getBoundingClientRect();
+  // Measure the globe's full box with its transform switched off, then put the transform back.
+  const wasMini = globeBox.classList.contains('mini');
+  const prevTransition = globeBox.style.transition;
+  globeBox.style.transition = 'none'; // measuring must not start the globe's move
+  globeBox.classList.remove('mini');
+  const full = globeBox.getBoundingClientRect();
+  globeBox.classList.toggle('mini', wasMini);
+  void globeBox.offsetWidth; // apply the restored state before the transition comes back
+  globeBox.style.transition = prevTransition;
+  globeBox.style.setProperty('--gs', String(ring.width / Math.min(full.width, full.height)));
+  globeBox.style.setProperty('--gclip', `${Math.min(full.width, full.height) / 2}px`); // the sphere's radius, before scaling
+  globeBox.style.setProperty('--gx', `${ring.left + ring.width / 2 - (full.left + full.width / 2)}px`);
+  globeBox.style.setProperty('--gy', `${ring.top + ring.height / 2 - (full.top + full.height / 2)}px`);
+}
+function goToGlobe() {
+  if (busy || viewState !== 'dash') return;
+  busy = true;
+  wxScreen.classList.add('peel'); // the dashboard peels off the screen
+  setTimeout(() => {
+    wxScreen.classList.remove('peel');
+    wxScreen.classList.add('gone');
+    globeBox.classList.remove('mini'); // the globe moves to the centre and grows to its full size
+    document.body.classList.add('globe-on'); // shows the layers tab on the globe only
+  }, TIMING.peel);
+  setTimeout(() => {
+    worldBtn.classList.add('off');
+    dashBtn.classList.remove('off');
+    viewState = 'globe';
+    busy = false;
+  }, TIMING.peel + TIMING.expand);
+}
+function goToDash() {
+  if (busy || viewState !== 'globe') return;
+  busy = true;
+  dashBtn.classList.add('off');
   document.body.classList.remove('globe-on');
+  aimGlobe();
+  globeBox.classList.add('mini'); // the globe shrinks back into the corner
+  setTimeout(() => {
+    wxScreen.classList.remove('gone');
+    wxScreen.classList.add('unpeel'); // the dashboard opens back up from the corner
+    worldBtn.classList.remove('off');
+  }, TIMING.expand);
+  setTimeout(() => {
+    wxScreen.classList.remove('unpeel');
+    viewState = 'dash';
+    busy = false;
+  }, TIMING.expand + TIMING.unpeel);
 }
+// Tap runs the action; holding for half a second opens settings instead.
+let pressTimer = 0;
+let longFired = false;
+function bindCorner(btn, onTap) {
+  btn.addEventListener('pointerdown', () => {
+    longFired = false;
+    pressTimer = setTimeout(() => { longFired = true; openSettings(); }, 500);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, () => clearTimeout(pressTimer));
+  btn.addEventListener('click', () => {
+    if (longFired) { longFired = false; return; }
+    onTap();
+  });
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+bindCorner(worldBtn, goToGlobe);
+bindCorner(dashBtn, goToDash);
+
+// Settings: the drawer with Zoom to me, the layers, keys and credits. Opened by a long press, closed by CLOSE.
+function openSettings() {
+  stash.hidden = false;
+  stash.classList.add('open');
+}
+function closeSettings() {
+  stash.classList.remove('open');
+  stash.hidden = true;
+}
+document.getElementById('settings-close').addEventListener('click', closeSettings);
+
 // Layers tab on the globe: tap to open the layer squares, tap again to close.
 const glTab = document.getElementById('glayers-tab');
 const glPanel = document.getElementById('glayers');
@@ -196,23 +281,19 @@ glTab.addEventListener('click', () => {
   glTab.setAttribute('aria-expanded', String(open));
   glTab.textContent = open ? '◂' : '▸';
 });
-wxBackBtn.addEventListener('click', showWeather);
-// MENU view picker: Globe, Weather or News. Picking one closes the menu so the view shows.
-const viewBtns = new Map([['globe', document.getElementById('view-globe')], ['weather', document.getElementById('view-weather')], ['news', document.getElementById('view-news')]]);
-function markView(v) { for (const [k, b] of viewBtns) b.setAttribute('aria-pressed', String(k === v)); }
-function pickView(v) {
-  if (v === 'globe') showGlobe();
-  else {
-    showWeather();
-    const want = v === 'news' ? 'News' : 'Weather';
-    [...wxScreen.querySelectorAll('.wx-tab')].find((t) => t.textContent === want)?.click();
-  }
-  markView(v);
-  if (document.getElementById('stash').classList.contains('open')) document.getElementById('menu-btn').click();
-}
-for (const [k, b] of viewBtns) b.addEventListener('click', () => pickView(k));
-markView('weather'); // the app opens on the weather screen
-createWeatherScreen(wxScreen, {onGlobe: showGlobe}).start();
+createWeatherScreen(wxScreen, {onGlobe: goToGlobe}).start();
+// Start on the dashboard: the globe is already in its corner, with no animation on load.
+globeBox.style.transition = 'none';
+globeBox.classList.add('mini');
+setTimeout(() => {
+  placeCorners();
+  aimGlobe();
+  setTimeout(() => { globeBox.style.transition = ''; }, 50);
+}, 0);
+window.addEventListener('resize', () => {
+  placeCorners();
+  if (viewState === 'dash') aimGlobe();
+});
 const globe = tryInit('globe', () => createGlobe(document.getElementById('globe'), {onPlaneClick: openPlane, onPointClick: openPoint}));
 globe?.resize(); // size to the globe's box on load, not the whole screen
 
@@ -442,16 +523,6 @@ function updateChips() {
   }
 }
 
-// MENU: a pill at the bottom. Tapping it opens the options (layers, keys, weather) as a vertical list above it.
-const menuBtn = document.getElementById('menu-btn');
-const menuDrawer = document.getElementById('stash');
-menuBtn.addEventListener('click', () => {
-  const open = !menuDrawer.classList.contains('open');
-  menuDrawer.classList.toggle('open', open);
-  menuDrawer.hidden = !open;
-  menuBtn.setAttribute('aria-expanded', String(open));
-  menuBtn.textContent = open ? 'CLOSE' : 'MENU';
-});
 
 // ---- Merging results ----
 let lastPoints = [];

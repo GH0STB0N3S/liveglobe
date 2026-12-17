@@ -4,11 +4,11 @@
 // Data is fetched when the app opens: Open-Meteo (no key) for the numbers on a grid around you,
 // RainViewer (no key) for the radar frames. Local news is fetched when you press its button.
 // Your position is used only for these requests and is not saved.
-import {fetchJSON} from './feed.js?v=56';
-import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=56';
-import {createPlaneRadar} from './plane-radar.js?v=56';
-import {startLavaLamp} from './lava-lamp.js?v=56';
-import {minutesOf, clockLabel, sunFraction, skyState, skyPhrase} from './sun-math.js?v=56';
+import {fetchJSON} from './feed.js?v=57';
+import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=57';
+import {createPlaneRadar} from './plane-radar.js?v=57';
+import {startLavaLamp} from './lava-lamp.js?v=57';
+import {minutesOf, clockLabel, sunFraction, skyState, skyPhrase} from './sun-math.js?v=57';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
@@ -80,7 +80,7 @@ export function createWeatherScreen(root, {onGlobe}) {
   // Switch: Weather on the left, News on the right, a line between them.
   const tabs = el('div', 'wx-tabs');
   tabs.setAttribute('role', 'tablist');
-  const tabWeather = el('button', 'wx-tab', 'Weather');
+  const tabWeather = el('button', 'wx-tab', 'Dashboard');
   const tabNews = el('button', 'wx-tab', 'News');
   for (const b of [tabWeather, tabNews]) {
     b.type = 'button';

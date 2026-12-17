@@ -495,7 +495,9 @@ button.row { cursor: pointer; }
 
 /* MENU: bottom pill; its options open as a vertical list above the bottom bar. */
 .menu-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 8; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 9px 22px; border-radius: 40px; color: #f3e9d2; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(243, 233, 210, 0.6); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); cursor: pointer; }
-#stash.open { display: flex; flex-direction: column; gap: 10px; position: fixed; left: 12px; right: 12px; bottom: 56px; max-height: 58vh; overflow-y: auto; z-index: 9; padding: 10px; box-sizing: border-box; background: rgba(0, 0, 0, 0.82); border: 1px solid var(--mon); }
+#stash.open { display: flex; flex-direction: column; gap: 10px; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(90vw, 380px); max-height: 78vh; overflow-y: auto; z-index: 9; padding: 12px; box-sizing: border-box; background: rgba(0, 0, 0, 0.9); border: 1px solid var(--mon); }
+.settings-head { display: flex; justify-content: space-between; align-items: center; }
+.settings-close { font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 6px 10px; color: var(--mon); background: rgba(0, 0, 0, 0.6); border: 1px solid var(--mon-line); cursor: pointer; }
 #stash.open #panel, #stash.open #keys { position: static !important; width: auto !important; max-height: none !important; margin: 0 !important; box-shadow: none !important; background: none !important; border: 0 !important; }
 
 /* Black and white: the whole page, globe and maps included, is drawn in greys. */
@@ -695,3 +697,35 @@ body.globe-on #glayers-wrap { display: flex; }
 #weather-screen .wx-sun-times { display: flex; justify-content: space-between; margin-top: 10px; font-size: 17px; }
 #weather-screen .wx-sky { margin-top: 12px; font-size: 17px; font-weight: 700; line-height: 1.35; }
 #weather-screen .wx-head .wx-share { position: relative; z-index: 1; }
+
+/* Dashboard (v57): my world and the Dashboard circle sit in the top-right corner, level with the tabs. */
+#weather-screen .wx-tabs { margin-right: 100px; }
+#weather-screen .wx-head { margin-top: 52px; } /* room under the corner globe and its label */
+.corner { position: fixed; right: 14px; top: 0; z-index: 7; width: 76px; height: 76px; box-sizing: border-box; padding: 0; border-radius: 50%; border: 1px solid var(--mon); background: rgba(0, 0, 0, 0.35); cursor: pointer;
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.corner.off { visibility: hidden; pointer-events: none; }
+.corner-dash { font: 11px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 0.04em; color: var(--mon); }
+#my-world .corner-label { position: absolute; left: -10px; right: -10px; top: 80px; text-align: center; font: 11px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 0.08em; color: var(--mon); pointer-events: none; }
+
+/* The globe, shrunk into the corner circle while the dashboard shows. Its position comes from app.js. */
+#globe { transition: transform 0.8s cubic-bezier(0.6, 0, 0.2, 1); }
+#globe.mini { transform: translate(var(--gx, 0px), var(--gy, 0px)) scale(var(--gs, 0.2)); clip-path: circle(var(--gclip, 50%) at 50% 50%); border-radius: 50%; pointer-events: none; z-index: 6; }
+
+/* Dashboard peels off to the left, and opens back up from the corner. */
+#weather-screen.peel { animation: wx-peel 0.6s ease-in forwards; }
+#weather-screen.unpeel { transform-origin: top right; animation: wx-unpeel 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+#weather-screen.gone { display: none; }
+@keyframes wx-peel { from { transform: none; opacity: 1; } to { transform: perspective(900px) rotateY(-75deg) translateX(-18%); transform-origin: left center; opacity: 0; } }
+@keyframes wx-unpeel { from { transform: scale(0.16); transform-origin: top right; opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Text inside the squares: a soft glow, with fine TV lines running through every letter. */
+:is(#weather-screen .wx-now, #weather-screen .wx-status, #weather-screen .wx-feels, #weather-screen .wx-hilo, #weather-screen .wx-tile-title, #weather-screen .wx-cond-sub,
+    #weather-screen .wx-cond-time, #weather-screen .wx-cond-temp, #weather-screen .wx-caption, #weather-screen .wx-story-title, #weather-screen .wx-story-meta,
+    #weather-screen .wx-local-status, #weather-screen .wx-sun-now, #weather-screen .wx-sun-rise, #weather-screen .wx-sun-set, #weather-screen .wx-sky,
+    #weather-screen .wx-pin-speed, #weather-screen .wx-pin-dir, #weather-screen .wx-pin-unit, #weather-screen .wx-wind-legend, #weather-screen .wx-full-title,
+    #weather-screen .wx-story-full-head, #stash .menu-label, #stash .credits, #glayers .menu-label, #my-world .corner-label, #to-dash, #top .brand, #top #utc) {
+  background-image: repeating-linear-gradient(to bottom, #ffffff 0 1px, #d9d2c4 1px 2px);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 3px rgba(243, 233, 210, 0.6));
+}
