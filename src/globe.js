@@ -23,8 +23,7 @@ export function createGlobe(container) {
     .polygonAltitude(0.005)
     .polygonCapColor(() => 'rgba(255,255,255,0.10)')
     .polygonSideColor(() => 'rgba(255,255,255,0.04)')
-    .polygonStrokeColor(() => '#d0d0d0')
-    .polygonLabel((d) => escapeHtml(d.label));
+    .polygonStrokeColor(() => '#d0d0d0');
 
   const controls = world.controls();
   controls.autoRotate = true;
