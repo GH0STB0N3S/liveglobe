@@ -1,0 +1,10 @@
+{
+  "name": "liveglobe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A live 3D globe of aircraft, earthquakes, US weather alerts and the ISS. Static site, no build step.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

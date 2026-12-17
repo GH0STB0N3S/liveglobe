@@ -1,0 +1,109 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {quakes} from '../src/layers/quakes.js';
+import {planes} from '../src/layers/planes.js';
+import {alerts} from '../src/layers/alerts.js';
+import {iss} from '../src/layers/iss.js';
+import {fetchJSON, FeedError} from '../src/feed.js';
+import {escapeHtml, clamp, toNumber} from '../src/util.js';
+
+test('quakes: keeps valid coordinates, defaults a missing magnitude to 0', () => {
+  const out = quakes.parse({
+    features: [
+      {geometry: {coordinates: [-122.4, 37.8, 5]}, properties: {mag: 4.2, place: 'Test A'}},
+      {geometry: {coordinates: [null, 10]}, properties: {mag: 3}},
+      {geometry: null, properties: {}},
+      {geometry: {coordinates: [10, 20]}, properties: {}},
+    ],
+  });
+  assert.equal(out.points.length, 2);
+  assert.deepEqual([out.points[0].lat, out.points[0].lng], [37.8, -122.4]);
+  assert.equal(out.points[0].label, 'M4.2 Test A');
+  assert.equal(out.points[1].label, 'M0');
+  assert.equal(out.polygons.length, 0);
+});
+
+test('planes: drops aircraft without a position and converts feet to globe units', () => {
+  const out = planes.parse({
+    ac: [
+      {hex: 'abc123', flight: 'UAL100  ', lat: 40, lon: -100, alt_baro: 30000},
+      {hex: 'def456', lat: null, lon: -100, alt_baro: 1000},
+      {hex: 'fff000', lat: 41, lon: -101, alt_baro: 'ground'},
+    ],
+  });
+  assert.equal(out.points.length, 2);
+  assert.equal(out.points[0].label, 'UAL100 30000 ft');
+  assert.ok(out.points[0].alt > out.points[1].alt);
+  assert.equal(out.points[1].label, 'fff000 0 ft');
+});
+
+test('planes: url clamps the center and radius to valid ranges', () => {
+  assert.equal(
+    planes.url({lat: '40', lon: '-100', radiusNm: '300'}),
+    'https://api.adsb.lol/v2/point/40/-100/250',
+  );
+  assert.equal(
+    planes.url({lat: '95', lon: '-200', radiusNm: '0'}),
+    'https://api.adsb.lol/v2/point/90/-180/1',
+  );
+  assert.equal(
+    planes.url({lat: 'nonsense', lon: '', radiusNm: 'x'}),
+    'https://api.adsb.lol/v2/point/40/-100/250',
+  );
+});
+
+test('alerts: keeps only alerts that have a shape', () => {
+  const out = alerts.parse({
+    features: [
+      {geometry: {type: 'Polygon', coordinates: []}, properties: {event: 'Tornado Warning', headline: 'Take cover'}},
+      {geometry: null, properties: {event: 'Zone only'}},
+      {geometry: {type: 'Point', coordinates: [0, 0]}, properties: {event: 'Point'}},
+    ],
+  });
+  assert.equal(out.polygons.length, 1);
+  assert.equal(out.polygons[0].label, 'Tornado Warning: Take cover');
+  assert.equal(out.points.length, 0);
+});
+
+test('iss: parses a position and ignores an unusable one', () => {
+  const ok = iss.parse({latitude: 12.5, longitude: -40.25, altitude: 420});
+  assert.equal(ok.points.length, 1);
+  assert.equal(ok.points[0].lat, 12.5);
+  assert.equal(iss.parse({latitude: 'x', longitude: 1}).points.length, 0);
+});
+
+test('fetchJSON: maps an HTTP error to a FeedError with the status', async () => {
+  const fetchImpl = async () => ({ok: false, status: 503});
+  await assert.rejects(fetchJSON('https://example.test/x', {fetchImpl}), (err) => {
+    assert.ok(err instanceof FeedError);
+    assert.equal(err.message, 'HTTP 503');
+    return true;
+  });
+});
+
+test('fetchJSON: a generic network failure says the site may block browser access', async () => {
+  const fetchImpl = async () => {
+    throw new TypeError('Failed to fetch');
+  };
+  await assert.rejects(fetchJSON('https://example.test/x', {fetchImpl}), (err) => {
+    assert.ok(err instanceof FeedError);
+    assert.match(err.message, /may not allow browser access/);
+    return true;
+  });
+});
+
+test('fetchJSON: returns parsed JSON on success', async () => {
+  const fetchImpl = async () => ({ok: true, status: 200, json: async () => ({hello: 'world'})});
+  assert.deepEqual(await fetchJSON('https://example.test/x', {fetchImpl}), {hello: 'world'});
+});
+
+test('util: escapeHtml neutralises markup in feed text', () => {
+  assert.equal(escapeHtml('<img src=x onerror="a">'), '&lt;img src=x onerror=&quot;a&quot;&gt;');
+  assert.equal(escapeHtml(undefined), '');
+});
+
+test('util: clamp and toNumber', () => {
+  assert.equal(clamp(5, 0, 3), 3);
+  assert.equal(toNumber('12', 0), 12);
+  assert.equal(toNumber('abc', 7), 7);
+});

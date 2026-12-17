@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Live Globe</title>
+  <meta name="description" content="A live 3D globe of aircraft, earthquakes, US weather alerts and the ISS. Static site, no build step.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Live Globe">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="globe" aria-label="Live map"></div>
+  <aside id="panel" aria-label="Layers"></aside>
+  <script src="https://cdn.jsdelivr.net/npm/globe.gl@2"></script>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
