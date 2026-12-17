@@ -8,9 +8,80 @@ body {
   overflow: hidden;
 }
 
-#globe {
+#globe,
+#map {
   position: fixed;
   inset: 0;
+}
+
+#keys {
+  position: fixed;
+  top: 0;
+  right: 0;
+  max-width: 280px;
+  box-sizing: border-box;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 10px 12px;
+  background: rgba(10, 14, 20, 0.82);
+  backdrop-filter: blur(6px);
+  border-bottom-left-radius: 10px;
+}
+
+#keys h2 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.keyrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin: 4px 0;
+}
+
+.keyrow label {
+  flex-basis: 100%;
+  color: #9fb0c3;
+  font-size: 11px;
+}
+
+.keyrow input {
+  flex: 1;
+  min-width: 0;
+  background: #161c26;
+  color: #ddd;
+  border: 1px solid #2a3442;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+
+.keyrow button {
+  background: #1f2a38;
+  color: #ddd;
+  border: 1px solid #2a3442;
+  border-radius: 4px;
+  padding: 2px 8px;
+}
+
+.satellite,
+.back {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 12px;
+  z-index: 2;
+  padding: 4px 10px;
+  background: rgba(10, 14, 20, 0.82);
+  color: #ddd;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 12px;
+}
+
+.satellite {
+  left: auto;
+  right: 12px;
+  top: auto;
+  bottom: calc(10px + env(safe-area-inset-bottom));
 }
 
 #panel {

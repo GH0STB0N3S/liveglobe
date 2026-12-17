@@ -2,15 +2,27 @@
 // onto the globe, and pauses everything while the page is hidden.
 import {layers} from './layers/index.js';
 import {createGlobe} from './globe.js';
-import {renderPanel} from './ui.js';
+import {renderKeys, renderPanel} from './ui.js';
 import {fetchJSON} from './feed.js';
+import {KEY_DEFS, getKey, setKey} from './keys.js';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
-const results = new Map(); // layer id -> {points, polygons}
+const results = new Map(); // layer id -> {points, polygons, summary?}
 const runs = new Map(); // layer id -> {controller, timer, busy}
 const resumeOnShow = new Set();
 
 const globe = createGlobe(document.getElementById('globe'));
+
+const keyBox = renderKeys(document.getElementById('keys'), KEY_DEFS, (keyId, value) => {
+  const ok = setKey(keyId, value);
+  keyBox.showSaved(keyId, getKey(keyId) !== '');
+  for (const layer of layers) {
+    if (layer.needsKey === keyId && panel.isOn(layer.id)) start(layer.id);
+  }
+  return ok;
+});
+for (const def of KEY_DEFS) keyBox.showSaved(def.id, getKey(def.id) !== '');
+
 const panel = renderPanel(document.getElementById('panel'), layers, {
   onToggle(id, on) {
     if (on) {
@@ -40,6 +52,18 @@ function publish() {
 function start(id) {
   stop(id);
   const layer = byId.get(id);
+
+  let key = '';
+  if (layer.needsKey) {
+    key = getKey(layer.needsKey);
+    if (!key) {
+      results.delete(id);
+      publish();
+      panel.setStatus(id, 'add API key above', true);
+      return;
+    }
+  }
+
   const run = {controller: new AbortController(), timer: null, busy: false};
   runs.set(id, run);
 
@@ -47,11 +71,14 @@ function start(id) {
     if (run.busy) return; // never stack requests for one layer
     run.busy = true;
     try {
-      const json = await fetchJSON(layer.url(panel.values(id)), {signal: run.controller.signal});
+      const json = await fetchJSON(layer.url(panel.values(id)), {
+        signal: run.controller.signal,
+        headers: layer.headers ? layer.headers(key) : {},
+      });
       if (run.controller.signal.aborted) return;
       const data = layer.parse(json);
       results.set(id, data);
-      const count = data.points.length + data.polygons.length;
+      const count = data.summary ?? `${data.points.length + data.polygons.length} items`;
       panel.setStatus(id, `ok ${new Date().toLocaleTimeString()} · ${count}`);
       publish();
     } catch (err) {

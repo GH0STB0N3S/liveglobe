@@ -8,6 +8,43 @@ function el(tag, className, text) {
   return node;
 }
 
+// One password field per API key, shared by every layer that needs it.
+// Returns a function that reports whether a key is saved.
+export function renderKeys(root, defs, onSave) {
+  root.replaceChildren(el('h2', null, 'API keys'));
+  const rows = new Map();
+
+  for (const def of defs) {
+    const wrap = el('div', 'keyrow');
+    const label = el('label', null, def.label);
+    const field = el('input');
+    field.type = 'password';
+    field.autocomplete = 'off';
+    field.spellcheck = false;
+    field.placeholder = 'paste key';
+    const save = el('button', null, 'Save');
+    save.type = 'button';
+    const status = el('span', 'status', '');
+
+    save.addEventListener('click', () => {
+      const ok = onSave(def.id, field.value.trim());
+      field.value = '';
+      status.textContent = ok ? 'saved in this browser' : 'could not save (storage blocked)';
+      status.className = ok ? 'status' : 'status error';
+    });
+
+    wrap.append(label, field, save, status);
+    root.append(wrap);
+    rows.set(def.id, status);
+  }
+
+  return {
+    showSaved(id, hasKey) {
+      rows.get(id).textContent = hasKey ? 'key saved' : 'no key';
+    },
+  };
+}
+
 export function renderPanel(root, layers, handlers) {
   root.replaceChildren(el('h1', null, 'Live Globe'));
   const rows = new Map();

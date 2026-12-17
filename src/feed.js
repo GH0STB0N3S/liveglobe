@@ -8,14 +8,14 @@ export class FeedError extends Error {
   }
 }
 
-export async function fetchJSON(url, {signal, timeoutMs = 10_000, fetchImpl = fetch} = {}) {
+export async function fetchJSON(url, {signal, headers = {}, timeoutMs = 10_000, fetchImpl = fetch} = {}) {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), timeoutMs);
   const onCancel = () => timeout.abort();
   signal?.addEventListener('abort', onCancel, {once: true});
 
   try {
-    const res = await fetchImpl(url, {headers: {Accept: 'application/json'}, signal: timeout.signal});
+    const res = await fetchImpl(url, {headers: {Accept: 'application/json', ...headers}, signal: timeout.signal});
     if (!res.ok) throw new FeedError(`HTTP ${res.status}`);
     return await res.json();
   } catch (err) {
