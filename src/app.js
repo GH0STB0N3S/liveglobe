@@ -1,14 +1,14 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane} from './layers/planes.js?v=10';
-import {layers} from './layers/index.js?v=10';
-import {createGlobe} from './globe.js?v=10';
-import {renderKeys, renderPanel} from './ui.js?v=10';
-import {fetchJSON} from './feed.js?v=10';
-import {createFlat} from './flat.js?v=10';
-import {createRegion} from './region.js?v=10';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=10';
-import {lookupRoute, knownRoute} from './route.js?v=10';
+import {projectPlane} from './layers/planes.js?v=11';
+import {layers} from './layers/index.js?v=11';
+import {createGlobe} from './globe.js?v=11';
+import {renderKeys, renderPanel} from './ui.js?v=11';
+import {fetchJSON} from './feed.js?v=11';
+import {createFlat} from './flat.js?v=11';
+import {createRegion} from './region.js?v=11';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=11';
+import {lookupRoute, knownRoute} from './route.js?v=11';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}

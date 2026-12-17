@@ -1,8 +1,8 @@
 // Aircraft within a radius of a center point, from the adsb.lol community feed.
 // Personal, non-commercial use. No API key is needed today; the terms may change.
-import {clamp, toNumber} from '../util.js?v=10';
+import {clamp, toNumber} from '../util.js?v=11';
 
-const PROXY = 'https://liveglobe-proxy.dillon-hildebrant.workers.dev';
+const SNAPSHOT = 'https://raw.githubusercontent.com/GH0STB0N3S/liveglobe/data/planes.json';
 const FEET_TO_EARTH_RADII = 0.3048 / 6_371_000;
 const KNOT_TO_KM_PER_S = 1.852 / 3600;
 const EARTH_KM = 6371;
@@ -39,13 +39,15 @@ export const planes = {
     const lat = clamp(toNumber(params.lat, 40), -90, 90);
     const lon = clamp(toNumber(params.lon, -100), -180, 180);
     const radiusNm = clamp(toNumber(params.radiusNm, 250), 1, 250);
-    // Via the Cloudflare Worker (proxy/worker.js), which adds the CORS header Safari needs.
-    return `${PROXY}/v2/point/${lat}/${lon}/${radiusNm}`;
+    // The snapshot saved every 5 minutes by .github/workflows/aircraft-feed.yml (centre 40,-100, 250 nm).
+    // The lat, lon and radius inputs do not change it until the workflow changes.
+    return `${SNAPSHOT}`;
   },
 
   parse(json) {
     const points = [];
-    for (const ac of json.ac ?? []) {
+    // adsb.fi returns `aircraft`; the older feed returned `ac`.
+    for (const ac of json.aircraft ?? json.ac ?? []) {
       if (!Number.isFinite(ac.lat) || !Number.isFinite(ac.lon)) continue;
       const feet = typeof ac.alt_baro === 'number' ? ac.alt_baro : 0;
       points.push({

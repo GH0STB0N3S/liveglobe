@@ -37,19 +37,11 @@ test('planes: drops aircraft without a position and converts feet to globe units
   assert.equal(out.points[1].label, 'fff000 0 ft');
 });
 
-test('planes: url clamps the center and radius to valid ranges', () => {
-  assert.equal(
-    planes.url({lat: '40', lon: '-100', radiusNm: '300'}),
-    'https://liveglobe-proxy.dillon-hildebrant.workers.dev/v2/point/40/-100/250',
-  );
-  assert.equal(
-    planes.url({lat: '95', lon: '-200', radiusNm: '0'}),
-    'https://liveglobe-proxy.dillon-hildebrant.workers.dev/v2/point/90/-180/1',
-  );
-  assert.equal(
-    planes.url({lat: 'nonsense', lon: '', radiusNm: 'x'}),
-    'https://liveglobe-proxy.dillon-hildebrant.workers.dev/v2/point/40/-100/250',
-  );
+test('planes: url is the saved snapshot (inputs do not change it)', () => {
+  const snap = 'https://raw.githubusercontent.com/GH0STB0N3S/liveglobe/data/planes.json';
+  assert.equal(planes.url({lat: '40', lon: '-100', radiusNm: '300'}), snap);
+  assert.equal(planes.url({lat: '95', lon: '-200', radiusNm: '0'}), snap);
+  assert.equal(planes.url({lat: 'nonsense', lon: '', radiusNm: 'x'}), snap);
 });
 
 test('alerts (GDACS): keeps only current non-quake alerts with a position', () => {
