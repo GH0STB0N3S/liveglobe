@@ -4,8 +4,8 @@
 // Data is fetched when the app opens: Open-Meteo (no key) for the numbers on a grid around you,
 // RainViewer (no key) for the radar frames. Local news is fetched when you press its button.
 // Your position is used only for these requests and is not saved.
-import {fetchJSON} from './feed.js?v=37';
-import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=37';
+import {fetchJSON} from './feed.js?v=38';
+import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=38';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
@@ -55,20 +55,19 @@ function condIcon(hourly, k, time) {
   return h < 6 || h >= 19 ? 'ti-moon' : 'ti-sun';
 }
 
-// Story cards: one link per story, with the number of outlets that ran it.
-function renderStories(host, stories, emptyText) {
+// Story boxes: one box per story, the headline as its one-sentence summary. Tapping one calls onOpen.
+function renderStories(host, stories, emptyText, onOpen) {
   host.replaceChildren();
   if (!stories.length) {
     host.append(el('div', 'wx-story-meta', emptyText));
     return;
   }
   for (const s of stories) {
-    const a = el('a', 'wx-story');
-    a.href = s.url || '#';
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.append(el('div', 'wx-story-title', s.title), el('div', 'wx-story-meta', `${s.outlets} outlet${s.outlets === 1 ? '' : 's'} · ${s.domains.join(', ')}`));
-    host.append(a);
+    const box = el('button', 'wx-story');
+    box.type = 'button';
+    box.append(el('div', 'wx-story-title', s.title), el('div', 'wx-story-meta', `${s.outlets} outlet${s.outlets === 1 ? '' : 's'} · tap for more`));
+    box.addEventListener('click', () => onOpen(s));
+    host.append(box);
   }
 }
 
@@ -122,11 +121,9 @@ export function createWeatherScreen(root, {onGlobe}) {
 
   // Local news box, at the bottom of the weather pane
   const localBox = el('div', 'wx-local');
-  const localBtn = el('button', 'wx-local-btn', 'Local news for where I am');
-  localBtn.type = 'button';
-  const localStatus = el('div', 'wx-local-status', 'press the button for stories near you');
+  const localStatus = el('div', 'wx-local-status', 'local news loads when your location is allowed');
   const localList = el('div', 'wx-stories');
-  localBox.append(el('div', 'wx-tile-title', 'Local news'), localBtn, localStatus, localList);
+  localBox.append(el('div', 'wx-tile-title', 'Local news'), localStatus, localList);
 
   const grid = el('div', 'wx-grid');
   grid.append(
@@ -140,9 +137,7 @@ export function createWeatherScreen(root, {onGlobe}) {
   // National news pane
   const natStatus = el('div', 'wx-local-status', 'most covered stories, last 24 hours');
   const natList = el('div', 'wx-stories');
-  const natRefresh = el('button', 'wx-local-btn', 'Refresh');
-  natRefresh.type = 'button';
-  newsPane.append(el('div', 'wx-tile-title', 'Top news, worldwide'), natStatus, natRefresh, natList);
+  newsPane.append(el('div', 'wx-tile-title', 'Top news, worldwide'), natStatus, natList);
 
   root.append(tabs, weatherPane, newsPane);
 
@@ -153,7 +148,6 @@ export function createWeatherScreen(root, {onGlobe}) {
   let radarHost = '';
   let radarPast = [];
   let center = null;
-  let nationalAt = 0;
 
   function selectTab(which) {
     const weather = which === 'weather';
@@ -383,54 +377,80 @@ export function createWeatherScreen(root, {onGlobe}) {
     radarPast = (index.radar?.past ?? []).slice(-6); // about the last hour, 10 minutes apart
   }
 
-  // Local news: asks for your position now, finds the place, then searches GDELT for it.
-  function loadLocal() {
-    if (!navigator.geolocation) {
-      localStatus.textContent = 'this browser cannot give a position';
-      return;
-    }
-    localBtn.disabled = true;
-    localStatus.textContent = 'finding where you are…';
-    localList.replaceChildren();
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const json = await fetchJSON(nominatimUrl(pos.coords.latitude, pos.coords.longitude));
-          const place = placeFromAddress(json.address);
-          const q = localQuery(place);
-          if (!q) throw new Error('could not name your place');
-          localStatus.textContent = `stories for ${place.label}, last 3 days`;
-          const news = await fetchJSON(gdeltUrl(q, 3));
-          renderStories(localList, clusterStories(news.articles, {limit: 3}), 'No matching stories in the last 3 days.');
-        } catch (err) {
-          localStatus.textContent = `local news: ${err.message}`;
-        } finally {
-          localBtn.disabled = false;
-        }
-      },
-      () => {
-        localStatus.textContent = 'allow location to find local news';
-        localBtn.disabled = false;
-      },
-      {enableHighAccuracy: false, timeout: 15000, maximumAge: 60000},
-    );
-  }
-  localBtn.addEventListener('click', loadLocal);
+  // Refresh timer: news is fetched at most once an hour. The timer lives in memory only (nothing is saved).
+  // It is checked when the page loads and each time the weather screen is shown again.
+  const NEWS_EVERY = 60 * 60 * 1000;
+  let localAt = 0;
+  let localBusy = false;
 
-  // National news: most covered stories in the last day. Reused for 15 minutes unless refreshed.
-  async function loadNational(force) {
-    if (!force && natList.childElementCount && Date.now() - nationalAt < NATIONAL_MAX_AGE) return;
+  function openStory(story) {
+    closeFull();
+    const wrap = el('div', 'wx-full');
+    const close = el('button', 'wx-full-close', 'Close');
+    close.type = 'button';
+    close.addEventListener('click', closeFull);
+    const body = el('div', 'wx-story-full');
+    const when = story.seen ? `${story.seen.slice(0, 4)}-${story.seen.slice(4, 6)}-${story.seen.slice(6, 8)}` : '';
+    body.append(
+      el('div', 'wx-full-title', 'Story'),
+      el('div', 'wx-story-full-head', story.title),
+      el('div', 'wx-story-meta', `${story.outlets} outlet${story.outlets === 1 ? '' : 's'}${when ? ` · ${when}` : ''}`),
+      el('div', 'wx-story-meta', `Covered by: ${story.domains.join(', ')}`),
+    );
+    const link = el('a', 'wx-story-link', `Read at ${story.domains[0] || 'the source'} ↗`);
+    link.href = story.url || '#';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    body.append(link, el('div', 'wx-full-cap', 'Headlines and links come from GDELT (open, worldwide). Pictures are not shown.'));
+    wrap.append(close, body);
+    document.body.append(wrap);
+    full = {wrap, map: null};
+  }
+
+  // Local news: uses the position already found at start, so it does not ask again.
+  async function refreshLocal(force = false) {
+    if (!center || localBusy) return;
+    if (!force && localAt && Date.now() - localAt < NEWS_EVERY) return;
+    localBusy = true;
+    localStatus.textContent = 'finding where you are…';
+    try {
+      const json = await fetchJSON(nominatimUrl(center.lat, center.lng));
+      const place = placeFromAddress(json.address);
+      const q = localQuery(place);
+      if (!q) throw new Error('could not name your place');
+      localStatus.textContent = `stories for ${place.label}, last 3 days`;
+      const news = await fetchJSON(gdeltUrl(q, 3));
+      renderStories(localList, clusterStories(news.articles, {limit: 3}), 'No matching stories in the last 3 days.', openStory);
+      localAt = Date.now();
+    } catch (err) {
+      localStatus.textContent = `local news: ${err.message}`;
+    } finally {
+      localBusy = false;
+    }
+  }
+
+  // National news: most covered stories in the last day, at most once an hour.
+  let nationalAt = 0;
+  async function loadNational(force = false) {
+    if (!force && nationalAt && Date.now() - nationalAt < NEWS_EVERY) return;
     natStatus.textContent = 'loading…';
     try {
       const news = await fetchJSON(gdeltUrl(NATIONAL, 1, 250));
-      renderStories(natList, clusterStories(news.articles, {limit: 5}), 'No stories found.');
+      renderStories(natList, clusterStories(news.articles, {limit: 5}), 'No stories found.', openStory);
       natStatus.textContent = 'most covered stories, last 24 hours';
       nationalAt = Date.now();
     } catch (err) {
       natStatus.textContent = `news: ${err.message}`;
     }
   }
-  natRefresh.addEventListener('click', () => loadNational(true));
+
+  // Coming back to the page checks the timer again.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && center) {
+      refreshLocal(false);
+      if (!newsPane.hidden) loadNational(false);
+    }
+  });
 
   // Fetches everything as soon as the app opens. Asks for the position once.
   function start() {
@@ -449,6 +469,7 @@ export function createWeatherScreen(root, {onGlobe}) {
           status.textContent = 'your location';
           paintConditions();
           for (const kind of ['rain', 'wind']) fillTile(kind);
+          refreshLocal(false);
         } catch (err) {
           status.textContent = `weather: ${err.message}`;
         }

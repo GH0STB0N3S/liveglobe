@@ -587,3 +587,11 @@ button.row { cursor: pointer; }
 /* Weather fonts (v37): Orbitron headings and numbers, Share Tech Mono body */
 #weather-screen { font-family: "Share Tech Mono", ui-monospace, Menlo, monospace; }
 .wx-now, .wx-tab, .wx-tile-title, .wx-pin-speed, .wx-full-title, .wx-cond-temp { font-family: Orbitron, "Share Tech Mono", monospace; }
+
+/* Story boxes and full-screen story view (v38) */
+.wx-story { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; font: inherit; text-align: left; color: var(--mon); background: rgba(0, 0, 0, 0.55); border: 1px solid var(--mon-line); cursor: pointer; }
+.wx-story-title { font-size: 13px; line-height: 1.35; }
+.wx-story-meta { font-size: 10px; margin-top: 4px; opacity: 0.75; }
+.wx-story-full { flex: 1 1 auto; overflow-y: auto; margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.wx-story-full-head { font-size: 18px; line-height: 1.35; }
+.wx-story-link { color: var(--mon); font-size: 13px; text-decoration: underline; }
