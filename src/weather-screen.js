@@ -4,8 +4,8 @@
 // Data is fetched when the app opens: Open-Meteo (no key) for the numbers on a grid around you,
 // RainViewer (no key) for the radar frames. Local news is fetched when you press its button.
 // Your position is used only for these requests and is not saved.
-import {fetchJSON} from './feed.js?v=35';
-import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=35';
+import {fetchJSON} from './feed.js?v=36';
+import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=36';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
@@ -186,19 +186,41 @@ export function createWeatherScreen(root, {onGlobe}) {
     return m;
   }
 
-  // Wind panel: blue, flowing streaks in the direction the wind blows, with a pin at your position.
-  function windPanel(host, i) {
-    host.replaceChildren();
+  // Wind panel: the map underneath, flowing streaks over it in the direction the wind blows, and a pin at your position.
+  // The map is made once per panel; only the streaks and pin are redrawn when you scrub.
+  function windPanel(host, i, interactive = false) {
+    if (!host._wx) {
+      host.replaceChildren();
+      const mapDiv = el('div', 'wx-wind-map');
+      const overlay = el('div', 'wx-wind-overlay');
+      host.append(mapDiv, overlay);
+      const mapObj = makeMap(mapDiv, interactive);
+      if (mapObj) {
+        mapObj.setView([center.lat, center.lng], 7, {animate: false});
+        mapObj.invalidateSize();
+      }
+      host._wx = {overlay};
+    }
+    const overlay = host._wx.overlay;
+    overlay.replaceChildren();
     if (!grid12) return;
     const h = grid12[CENTER].hourly;
     const k = startIdx + i;
     const s = h.wind_speed_10m[k];
     const d = h.wind_direction_10m[k];
-    host.style.setProperty('--flow', `${Math.round(d + 180)}deg`);
+    overlay.style.setProperty('--flow', `${Math.round(d + 180)}deg`);
     const streaks = el('div', 'wx-streaks');
     const pin = el('div', 'wx-pin');
     pin.append(el('div', 'wx-pin-dir', COMPASS[Math.round(d / 45) % 8]), el('div', 'wx-pin-speed', String(Math.round(s))), el('div', 'wx-pin-unit', 'MPH'));
-    host.append(streaks, pin, el('div', 'wx-wind-legend', `Wind (mph), from ${COMPASS[Math.round(d / 45) % 8]}`));
+    overlay.append(streaks, pin, el('div', 'wx-wind-legend', `Wind (mph), from ${COMPASS[Math.round(d / 45) % 8]}`));
+  }
+
+  // Temperature caption: the range across the grid right now (or at the scrubbed hour).
+  function tempRange(i) {
+    if (!grid12) return '';
+    const k = startIdx + i;
+    const vals = grid12.map((p) => p.hourly.temperature_2m[k]);
+    return `${Math.round(Math.min(...vals))}° to ${Math.round(Math.max(...vals))}° across the grid`;
   }
 
   // Conditions strip: the live hour and the next four, at your position.
@@ -223,9 +245,10 @@ export function createWeatherScreen(root, {onGlobe}) {
       const h = p.hourly;
       const k = startIdx + i;
       if (kind === 'temp') {
+        // A labelled number at each grid point, so the value is readable without a tap or hover.
         const t = h.temperature_2m[k];
-        group.addLayer(window.L.circleMarker([p.lat, p.lng], {radius: 16, color: 'transparent', fillColor: tempColour(t), fillOpacity: 0.6, weight: 0})
-          .bindTooltip(`${Math.round(t)}°`));
+        const icon = window.L.divIcon({className: 'wx-tlabel-wrap', html: `<div class="wx-tlabel" style="background:${tempColour(t)}">${Math.round(t)}°</div>`, iconSize: [46, 22], iconAnchor: [23, 11]});
+        group.addLayer(window.L.marker([p.lat, p.lng], {icon, interactive: false}));
       } else if (kind === 'rain') {
         const r = h.precipitation[k];
         if (r > 0) {
@@ -245,6 +268,7 @@ export function createWeatherScreen(root, {onGlobe}) {
     if (!t.mapObj) {
       t.mapObj = makeMap(t.map, false);
       if (!t.mapObj) return;
+      t.map.append(el('div', 'wx-cross')); // marks your position
       t.group = window.L.layerGroup().addTo(t.mapObj);
     }
     t.mapObj.setView([center.lat, center.lng], kind === 'rain' ? 6 : 7, {animate: false});
@@ -253,6 +277,7 @@ export function createWeatherScreen(root, {onGlobe}) {
       drawRadarFrame(t);
     } else {
       paint(t.group, kind, 0);
+      t.caption.textContent = `${tempRange(0)}. Each number is °F at one point. Tap for 12 hours.`;
     }
   }
 
@@ -298,10 +323,10 @@ export function createWeatherScreen(root, {onGlobe}) {
 
     if (kind === 'wind') {
       mapEl.classList.add('wx-full-wind');
-      windPanel(mapEl, 0);
+      windPanel(mapEl, 0, true);
       scrub.addEventListener('input', () => {
         const i = Number(scrub.value);
-        windPanel(mapEl, i);
+        windPanel(mapEl, i, true);
         label.textContent = hourLabel(times[startIdx + i], i);
       });
       full = {wrap, map: null};
@@ -309,14 +334,17 @@ export function createWeatherScreen(root, {onGlobe}) {
     }
 
     const m = makeMap(mapEl, true);
+    mapEl.append(el('div', 'wx-cross')); // marks your position
     const group = window.L.layerGroup().addTo(m);
     m.setView([center.lat, center.lng], 6, {animate: false});
     m.invalidateSize();
     paint(group, kind, 0);
+    if (kind === 'temp') cap.textContent = `${tempRange(0)}. Each number is °F at one point, about 230 miles across.`;
     scrub.addEventListener('input', () => {
       const i = Number(scrub.value);
       paint(group, kind, i);
       label.textContent = hourLabel(times[startIdx + i], i);
+      if (kind === 'temp') cap.textContent = `${tempRange(i)}. Each number is °F at one point, about 230 miles across.`;
     });
     full = {wrap, map: m};
   }
