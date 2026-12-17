@@ -40,15 +40,15 @@ test('planes: drops aircraft without a position and converts feet to globe units
 test('planes: url clamps the center and radius to valid ranges', () => {
   assert.equal(
     planes.url({lat: '40', lon: '-100', radiusNm: '300'}),
-    'https://api.adsb.lol/v2/point/40/-100/250',
+    'https://liveglobe-proxy.dillon-hildebrant.workers.dev/v2/point/40/-100/250',
   );
   assert.equal(
     planes.url({lat: '95', lon: '-200', radiusNm: '0'}),
-    'https://api.adsb.lol/v2/point/90/-180/1',
+    'https://liveglobe-proxy.dillon-hildebrant.workers.dev/v2/point/90/-180/1',
   );
   assert.equal(
     planes.url({lat: 'nonsense', lon: '', radiusNm: 'x'}),
-    'https://api.adsb.lol/v2/point/40/-100/250',
+    'https://liveglobe-proxy.dillon-hildebrant.workers.dev/v2/point/40/-100/250',
   );
 });
 

@@ -2,6 +2,7 @@
 // Personal, non-commercial use. No API key is needed today; the terms may change.
 import {clamp, toNumber} from '../util.js';
 
+const PROXY = 'https://liveglobe-proxy.dillon-hildebrant.workers.dev';
 const FEET_TO_EARTH_RADII = 0.3048 / 6_371_000;
 
 export const planes = {
@@ -18,7 +19,8 @@ export const planes = {
     const lat = clamp(toNumber(params.lat, 40), -90, 90);
     const lon = clamp(toNumber(params.lon, -100), -180, 180);
     const radiusNm = clamp(toNumber(params.radiusNm, 250), 1, 250);
-    return `https://api.adsb.lol/v2/point/${lat}/${lon}/${radiusNm}`;
+    // Via the Cloudflare Worker (proxy/worker.js), which adds the CORS header Safari needs.
+    return `${PROXY}/v2/point/${lat}/${lon}/${radiusNm}`;
   },
 
   parse(json) {
