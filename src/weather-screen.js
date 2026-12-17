@@ -4,8 +4,9 @@
 // Data is fetched when the app opens: Open-Meteo (no key) for the numbers on a grid around you,
 // RainViewer (no key) for the radar frames. Local news is fetched when you press its button.
 // Your position is used only for these requests and is not saved.
-import {fetchJSON} from './feed.js?v=46';
-import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=46';
+import {fetchJSON} from './feed.js?v=47';
+import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=47';
+import {createPlaneRadar} from './plane-radar.js?v=47';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
@@ -125,10 +126,13 @@ export function createWeatherScreen(root, {onGlobe}) {
   const localList = el('div', 'wx-stories');
   localBox.append(el('div', 'wx-tile-title', 'Local news'), localStatus, localList);
 
+  const planeBox = el('div', 'wx-tile wx-planes');
+  const planeRadar = createPlaneRadar(planeBox);
   const grid = el('div', 'wx-grid');
   grid.append(
     condTile,
     makeTile('rain', 'Precipitation', 'wx-rain'),
+    planeBox,
     makeTile('wind', 'Wind', 'wx-wind'),
     localBox,
   );
@@ -464,6 +468,8 @@ export function createWeatherScreen(root, {onGlobe}) {
         share.hidden = true;
         center = {lat: pos.coords.latitude, lng: pos.coords.longitude};
         status.textContent = 'loading';
+        planeRadar.setCentre(center);
+        planeRadar.load(); // one lookup when location is allowed; the refresh icon asks again
         try {
           await Promise.all([loadCurrent(center.lat, center.lng), loadGrid(center.lat, center.lng), loadRadar()]);
           status.textContent = 'your location';

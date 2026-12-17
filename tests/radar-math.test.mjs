@@ -1,0 +1,21 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {radarPoint} from '../src/radar-math.js';
+
+const home = {lat: 36.6, lng: -88.3};
+
+test('an aircraft over the user sits at the centre', () => {
+  assert.deepEqual(radarPoint(36.6, -88.3, home, 40), {x: 0, y: 0});
+});
+
+test('north is up on the box and east is right', () => {
+  const north = radarPoint(36.6 + 20 / 111.32, -88.3, home, 40);
+  assert.ok(Math.abs(north.x) < 1e-9);
+  assert.ok(north.y < 0 && Math.abs(north.y + 0.5) < 1e-6);
+  const east = radarPoint(36.6, -88.3 + 20 / (111.32 * Math.cos(36.6 * Math.PI / 180)), home, 40);
+  assert.ok(east.x > 0 && Math.abs(east.x - 0.5) < 1e-6);
+});
+
+test('aircraft beyond the radius are left out', () => {
+  assert.equal(radarPoint(37.6, -88.3, home, 40), null);
+});

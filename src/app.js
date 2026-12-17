@@ -1,17 +1,17 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=46';
-import {crossesKentucky} from './kentucky.js?v=46';
-import {startStars} from './stars.js?v=46';
-import {createWeatherScreen} from './weather-screen.js?v=46';
-import {layers} from './layers/index.js?v=46';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=46';
-import {renderKeys, renderPanel} from './ui.js?v=46';
-import {fetchJSON} from './feed.js?v=46';
-import {createFlat} from './flat.js?v=46';
-import {createRegion} from './region.js?v=46';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=46';
-import {lookupRoute, knownRoute} from './route.js?v=46';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=47';
+import {crossesKentucky} from './kentucky.js?v=47';
+import {startStars} from './stars.js?v=47';
+import {createWeatherScreen} from './weather-screen.js?v=47';
+import {layers} from './layers/index.js?v=47';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=47';
+import {renderKeys, renderPanel} from './ui.js?v=47';
+import {fetchJSON} from './feed.js?v=47';
+import {createFlat} from './flat.js?v=47';
+import {createRegion} from './region.js?v=47';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=47';
+import {lookupRoute, knownRoute} from './route.js?v=47';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}

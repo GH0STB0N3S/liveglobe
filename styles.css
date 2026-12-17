@@ -633,3 +633,10 @@ body.globe-on #glayers-wrap { display: flex; }
 #glayers #bar .chip { width: 64px; height: 64px; aspect-ratio: auto; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px; font-size: 9px; white-space: normal; text-align: center; border: 1px solid var(--mon-line); background: rgba(0, 0, 0, 0.6); }
 #glayers #bar .chip i { font-size: 20px; }
 #glayers #bar .chip.is-off { opacity: 0.45; }
+
+/* Plane radar box (v47): one lookup at start, a small refresh icon in the corner. */
+.wx-planes { grid-column: 1 / span 2; aspect-ratio: auto; }
+.wx-planes-head { display: flex; justify-content: space-between; align-items: center; }
+.wx-refresh { font-size: 13px; line-height: 1; padding: 3px 6px; color: var(--mon); background: none; border: 1px solid var(--mon-line); cursor: pointer; }
+.wx-refresh:disabled { opacity: 0.4; }
+.wx-radar { display: block; width: 100%; height: 220px; margin-top: 8px; border: 1px solid var(--mon-line); }
