@@ -12,7 +12,24 @@ const results = new Map(); // layer id -> {points, polygons, summary?}
 const runs = new Map(); // layer id -> {controller, timer, busy}
 const resumeOnShow = new Set();
 
-const globe = createGlobe(document.getElementById('globe'));
+// Each optional part starts on its own: if one fails, the rest still load.
+function problem(msg) {
+  const box = document.getElementById('errbox');
+  if (box) {
+    box.hidden = false;
+    box.textContent += msg + '\n';
+  }
+}
+function tryInit(name, fn) {
+  try {
+    return fn();
+  } catch (err) {
+    problem(`${name} unavailable: ${err.message}`);
+    return null;
+  }
+}
+
+const globe = tryInit('globe', () => createGlobe(document.getElementById('globe')));
 
 const keyBox = renderKeys(document.getElementById('keys'), KEY_DEFS, (keyId, value) => {
   const ok = setKey(keyId, value);
@@ -35,7 +52,7 @@ locateBtn.addEventListener('click', () => {
     (pos) => {
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
-      globe.zoomTo(lat, lng);
+      globe?.zoomTo(lat, lng);
       locateBtn.title = 'Zoomed to you';
       // Re-centre the aircraft query on the same spot and restart it.
       panel.setValues('planes', {lat: lat.toFixed(1), lon: lng.toFixed(1)});
@@ -66,7 +83,7 @@ const panel = renderPanel(document.getElementById('panel'), layers, {
 
 const flatEl = document.getElementById('flat');
 let flatMode = false;
-const flat = createFlat(flatEl, {onExit: () => leaveFlat()});
+const flat = tryInit('zoom view', () => createFlat(flatEl, {onExit: () => leaveFlat()}));
 
 // Zoom from globe altitude to a Leaflet zoom level (about 3 to 9).
 function zoomFor(altitude) {
@@ -82,6 +99,7 @@ function glitch(el) {
 }
 
 function enterFlat(pov) {
+  if (!flat) return;
   flatMode = true;
   flat.show(pov.lat, pov.lng, zoomFor(pov.altitude));
   glitch(flatEl);
@@ -90,13 +108,13 @@ function enterFlat(pov) {
 function leaveFlat() {
   if (!flatMode) return;
   flatMode = false;
-  const c = flat.center();
-  flat.hide();
-  globe.zoomTo(c.lat, c.lng, 2.2, 0);
+  const c = flat?.center() ?? {lat: 0, lng: 0};
+  flat?.hide();
+  globe?.zoomTo(c.lat, c.lng, 2.2, 0);
   glitch(document.getElementById('globe'));
 }
 
-globe.onChange((pov) => {
+globe?.onChange((pov) => {
   if (!flatMode && pov.altitude < 0.5) enterFlat(pov);
 });
 
@@ -107,8 +125,8 @@ function publish() {
     points.push(...result.points);
     polygons.push(...result.polygons);
   }
-  globe.setData(points, polygons);
-  flat.setData(points, polygons);
+  globe?.setData(points, polygons);
+  flat?.setData(points, polygons);
 }
 
 function start(id) {
@@ -185,8 +203,8 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-window.addEventListener('resize', () => globe.resize());
-globe.resize();
+window.addEventListener('resize', () => globe?.resize());
+globe?.resize();
 
 for (const layer of layers) {
   if (panel.isOn(layer.id)) start(layer.id);
