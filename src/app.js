@@ -1,14 +1,14 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector} from './layers/planes.js?v=17';
-import {layers} from './layers/index.js?v=17';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=17';
-import {renderKeys, renderPanel} from './ui.js?v=17';
-import {fetchJSON} from './feed.js?v=17';
-import {createFlat} from './flat.js?v=17';
-import {createRegion} from './region.js?v=17';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=17';
-import {lookupRoute, knownRoute} from './route.js?v=17';
+import {projectPlane, trackVector} from './layers/planes.js?v=18';
+import {layers} from './layers/index.js?v=18';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=18';
+import {renderKeys, renderPanel} from './ui.js?v=18';
+import {fetchJSON} from './feed.js?v=18';
+import {createFlat} from './flat.js?v=18';
+import {createRegion} from './region.js?v=18';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=18';
+import {lookupRoute, knownRoute} from './route.js?v=18';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -96,6 +96,16 @@ function openPlane(d) {
     note(`altitude ${i.altitudeFt} ft  ·  speed ${i.speedKt ?? '—'} kt`),
     note(`heading ${i.track ?? '—'}°  ·  icao ${i.hex}`),
     note(routeText(i.callsign)),
+    ...glossary([
+      ['Callsign', 'the flight name used on the radio, e.g. UAL1243 is United flight 1243.'],
+      ['Type', 'the aircraft model code, e.g. E75L is an Embraer 175 jet.'],
+      ['Reg', 'the aircraft’s tail number, like a licence plate.'],
+      ['Altitude', 'height above sea level in feet. FL350 means 35,000 ft.'],
+      ['Speed', 'ground speed in knots. 1 knot is about 1.15 mph.'],
+      ['Heading', 'the compass direction it is flying. 0° is north, 90° east.'],
+      ['ICAO', 'a unique code the aircraft’s transponder broadcasts.'],
+      ['Route', 'departure and arrival airport codes, when the lookup finds them.'],
+    ]),
   ], {key});
   const cs = i.callsign?.trim();
   if (cs && knownRoute(cs) === undefined) {
@@ -130,10 +140,21 @@ const region = createRegion(weatherEl);
 // Any map point: aircraft open the aircraft popup, everything else shows its label.
 function openPoint(p) {
   if (p.kind === 'plane' && p.info) return openPlane(p);
+  const meaning = {
+    quake: ['Magnitude', 'M is earthquake strength. Each whole step is about 30 times more energy.'],
+    alert: ['Alert level', 'Green is minor, Orange is serious, Red is the most serious.'],
+    iss: ['ISS', 'the International Space Station, orbiting about 400 km up.'],
+  }[p.kind];
   openSheet((p.kind || 'POINT').toUpperCase(), [
     note(p.label || '(no label)'),
     note(`lat ${Number(p.lat).toFixed(2)}  ·  lon ${Number(p.lng).toFixed(2)}`),
+    ...(meaning ? glossary([meaning]) : []),
   ]);
+}
+
+// Plain-English lines under a popup: a heading, then term and meaning pairs.
+function glossary(pairs) {
+  return [note('what this means'), ...pairs.map(([term, text]) => note(`${term}: ${text}`))];
 }
 
 const globe = tryInit('globe', () => createGlobe(document.getElementById('globe'), {onPlaneClick: openPlane, onPointClick: openPoint}));
@@ -464,16 +485,7 @@ setInterval(() => {
   document.getElementById('utc').textContent = new Date().toISOString().slice(0, 19).replace('T', ' ') + 'Z';
 }, 1000);
 
-// The zoom view is cut to a circle the size of the globe, so it reads as the same disc.
-// The map and its data are unchanged; only the visible area is clipped.
-// Tune GLOBE_FRACTION if the circle and the globe edge do not line up on the phone.
-const GLOBE_FRACTION = 0.42;
-function sizeZoomClip() {
-  const r = Math.min(window.innerWidth, window.innerHeight) * GLOBE_FRACTION;
-  flatEl.style.clipPath = `circle(${Math.round(r)}px at 50% 50%)`;
-}
-sizeZoomClip();
-window.addEventListener('resize', () => { globe?.resize(); sizeZoomClip(); });
+window.addEventListener('resize', () => globe?.resize());
 globe?.resize();
 updateChips();
 for (const layer of layers) {

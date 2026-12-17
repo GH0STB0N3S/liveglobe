@@ -434,5 +434,5 @@ button.row { cursor: pointer; }
 #globe.labels-on .plane-tag { display: inline; }
 
 /* Map markers and chip icons: outline icons from the Tabler webfont. */
-.marker-icon { font-size: 16px; line-height: 1; color: #ffe066; text-shadow: 0 0 2px #000; display: inline-block; }
+.marker-icon { font-size: 12px; line-height: 1; color: #ffe066; text-shadow: 0 0 2px #000; display: inline-block; }
 .chip .ti { font-size: 16px; vertical-align: -3px; margin-right: 4px; }

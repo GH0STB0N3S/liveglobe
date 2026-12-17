@@ -1,5 +1,5 @@
 // Wraps globe.gl. Only this module touches the library's global.
-import {escapeHtml} from './util.js?v=17';
+import {escapeHtml} from './util.js?v=18';
 
 // Outline icon per data kind (Tabler webfont, loaded in index.html).
 const KIND_ICON = {plane: 'ti-plane', quake: 'ti-wave-sine', alert: 'ti-alert-triangle', iss: 'ti-satellite'};
@@ -45,7 +45,7 @@ function planeIcon(d, onPlaneClick) {
 let labelsOn = false;
 // Turns plane callouts on or off only when the state changes (no per-frame DOM writes).
 export function setLabelsForAltitude(container, altitude) {
-  const on = altitude < 1.4;
+  const on = altitude < 0.8;
   if (on === labelsOn) return;
   labelsOn = on;
   container.classList.toggle('labels-on', on);
