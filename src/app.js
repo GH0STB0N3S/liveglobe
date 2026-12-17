@@ -1,14 +1,14 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector} from './layers/planes.js?v=14';
-import {layers} from './layers/index.js?v=14';
-import {createGlobe} from './globe.js?v=14';
-import {renderKeys, renderPanel} from './ui.js?v=14';
-import {fetchJSON} from './feed.js?v=14';
-import {createFlat} from './flat.js?v=14';
-import {createRegion} from './region.js?v=14';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=14';
-import {lookupRoute, knownRoute} from './route.js?v=14';
+import {projectPlane, trackVector} from './layers/planes.js?v=15';
+import {layers} from './layers/index.js?v=15';
+import {createGlobe} from './globe.js?v=15';
+import {renderKeys, renderPanel} from './ui.js?v=15';
+import {fetchJSON} from './feed.js?v=15';
+import {createFlat} from './flat.js?v=15';
+import {createRegion} from './region.js?v=15';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=15';
+import {lookupRoute, knownRoute} from './route.js?v=15';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -453,7 +453,16 @@ setInterval(() => {
   document.getElementById('utc').textContent = new Date().toISOString().slice(0, 19).replace('T', ' ') + 'Z';
 }, 1000);
 
-window.addEventListener('resize', () => globe?.resize());
+// The zoom view is cut to a circle the size of the globe, so it reads as the same disc.
+// The map and its data are unchanged; only the visible area is clipped.
+// Tune GLOBE_FRACTION if the circle and the globe edge do not line up on the phone.
+const GLOBE_FRACTION = 0.42;
+function sizeZoomClip() {
+  const r = Math.min(window.innerWidth, window.innerHeight) * GLOBE_FRACTION;
+  flatEl.style.clipPath = `circle(${Math.round(r)}px at 50% 50%)`;
+}
+sizeZoomClip();
+window.addEventListener('resize', () => { globe?.resize(); sizeZoomClip(); });
 globe?.resize();
 updateChips();
 for (const layer of layers) {

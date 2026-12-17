@@ -1,6 +1,6 @@
 // Aircraft within a radius of a center point, from the adsb.lol community feed.
 // Personal, non-commercial use. No API key is needed today; the terms may change.
-import {clamp, toNumber} from '../util.js?v=14';
+import {clamp, toNumber} from '../util.js?v=15';
 
 const SNAPSHOT = 'https://raw.githubusercontent.com/GH0STB0N3S/liveglobe/data/planes.json';
 const FEET_TO_EARTH_RADII = 0.3048 / 6_371_000;
