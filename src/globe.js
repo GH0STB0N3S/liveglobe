@@ -26,12 +26,10 @@ export function createGlobe(container) {
     .polygonStrokeColor(() => '#d0d0d0');
 
   const controls = world.controls();
-  controls.autoRotate = true;
-  controls.autoRotateSpeed = 0.4;
+  controls.autoRotate = false;
 
   return {
     zoomTo(lat, lng) {
-      controls.autoRotate = false;
       world.pointOfView({lat, lng, altitude: 0.6}, 1200);
     },
     setData(points, polygons) {
