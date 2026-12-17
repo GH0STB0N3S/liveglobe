@@ -80,6 +80,12 @@ export function renderPanel(root, layers, handlers) {
     }
   });
   root.replaceChildren(title);
+  // Phones start with the layer list folded away so the globe is visible.
+  if (window.innerWidth < 600) {
+    root.classList.add('collapsed');
+    title.textContent = 'Live Globe ▸';
+    title.setAttribute('aria-expanded', 'false');
+  }
   const rows = new Map();
 
   for (const layer of layers) {

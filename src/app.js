@@ -93,6 +93,7 @@ function start(id) {
 
   const tick = async () => {
     if (run.busy) return; // never stack requests for one layer
+    if (run.cooldownUntil && Date.now() < run.cooldownUntil) return; // rate-limited: wait
     run.busy = true;
     try {
       const json = await fetchJSON(layer.url(panel.values(id)), {
@@ -108,6 +109,12 @@ function start(id) {
       publish();
     } catch (err) {
       if (run.controller.signal.aborted) return;
+      if (err.message === 'HTTP 429') {
+        // The feed is rate-limiting us: pause this layer for a minute.
+        run.cooldownUntil = Date.now() + 60_000;
+        panel.setStatus(id, 'busy, retrying in 60 s');
+        return;
+      }
       panel.setStatus(id, `error: ${err.message}`, true);
     } finally {
       run.busy = false;
