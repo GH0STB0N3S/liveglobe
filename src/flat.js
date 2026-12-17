@@ -1,13 +1,11 @@
-// Flat NASA imagery (GIBS, via Leaflet) shown when the globe is zoomed in.
+// Flat satellite imagery (EOX Sentinel-2 cloudless, via Leaflet) shown when the globe is zoomed in.
 // Layer points and alert shapes are drawn on it too. Leaflet is loaded by a
 // script tag in index.html.
 
-// GIBS needs a real date for this daily imagery; three days back is safely published.
-const GIBS_DATE = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
-const GIBS_TILES =
-  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/' +
-  `MODIS_Terra_CorrectedReflectance_TrueColor/default/${GIBS_DATE}/` +
-  'GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg';
+const EOX_TILES =
+  'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg';
+const EOX_ATTRIBUTION =
+  'Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)';
 
 const MIN_ZOOM = 2;
 
@@ -19,10 +17,11 @@ export function createFlat(container, {onExit, onProblem = () => {}}) {
     zoomControl: false,
     attributionControl: false,
     minZoom: MIN_ZOOM,
-    maxZoom: 9,
+    maxZoom: 12,
     worldCopyJump: true,
   });
-  const tiles = L.tileLayer(GIBS_TILES, {maxZoom: 9}).addTo(map);
+  const tiles = L.tileLayer(EOX_TILES, {maxZoom: 12, attribution: EOX_ATTRIBUTION}).addTo(map);
+  L.control.attribution({prefix: false, position: 'bottomleft'}).addTo(map);
   let reported = false;
   tiles.on('tileerror', (e) => {
     if (!reported) {

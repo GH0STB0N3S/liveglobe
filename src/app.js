@@ -113,7 +113,7 @@ const flat = tryInit('zoom view', () => createFlat(flatEl, {onExit: () => leaveF
 
 // Zoom from globe altitude to a Leaflet zoom level (about 3 to 9).
 function zoomFor(altitude) {
-  return Math.max(3, Math.min(9, Math.round(2 + Math.log2(0.9 / altitude) * 1.6)));
+  return Math.max(3, Math.min(12, Math.round(2 + Math.log2(0.9 / altitude) * 1.6)));
 }
 
 // Brief TV-style glitch when the view switches between globe and flat map.

@@ -1,4 +1,4 @@
-// USGS earthquakes from the past hour. Public domain data.
+// Earthquakes from the past hour, worldwide. EMSC catalogue, CC BY 4.0 (attribution: EMSC).
 import {toNumber} from '../util.js';
 
 export const quakes = {
@@ -6,7 +6,10 @@ export const quakes = {
   label: 'Earthquakes (past hour)',
   every: 60_000,
   inputs: [],
-  url: () => 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson',
+  url: () => {
+    const since = new Date(Date.now() - 3_600_000).toISOString().slice(0, 19);
+    return `https://www.seismicportal.eu/fdsnws/event/1/query?format=json&orderby=time&limit=500&starttime=${since}`;
+  },
 
   parse(json) {
     const points = [];
@@ -23,7 +26,7 @@ export const quakes = {
         alt: 0.01,
         r: Math.max(0.15, mag * 0.2),
         color: '#ffffff',
-        label: `M${mag} ${feature.properties?.place ?? ''}`.trim(),
+        label: `M${mag} ${feature.properties?.flynn_region ?? ''}`.trim(),
       });
     }
     return {points, polygons: []};

@@ -10,7 +10,7 @@ import {escapeHtml, clamp, toNumber} from '../src/util.js';
 test('quakes: keeps valid coordinates, defaults a missing magnitude to 0', () => {
   const out = quakes.parse({
     features: [
-      {geometry: {coordinates: [-122.4, 37.8, 5]}, properties: {mag: 4.2, place: 'Test A'}},
+      {geometry: {coordinates: [-122.4, 37.8, 5]}, properties: {mag: 4.2, flynn_region: 'Test A'}},
       {geometry: {coordinates: [null, 10]}, properties: {mag: 3}},
       {geometry: null, properties: {}},
       {geometry: {coordinates: [10, 20]}, properties: {}},
@@ -52,17 +52,19 @@ test('planes: url clamps the center and radius to valid ranges', () => {
   );
 });
 
-test('alerts: keeps only alerts that have a shape', () => {
+test('alerts (GDACS): keeps only current non-quake alerts with a position', () => {
   const out = alerts.parse({
     features: [
-      {geometry: {type: 'Polygon', coordinates: []}, properties: {event: 'Tornado Warning', headline: 'Take cover'}},
-      {geometry: null, properties: {event: 'Zone only'}},
-      {geometry: {type: 'Point', coordinates: [0, 0]}, properties: {event: 'Point'}},
+      {geometry: {type: 'Point', coordinates: [30, -5]}, properties: {iscurrent: 'true', eventtype: 'FL', alertlevel: 'Orange', name: 'Flood in Test'}},
+      {geometry: {type: 'Point', coordinates: [10, 10]}, properties: {iscurrent: 'true', eventtype: 'EQ', alertlevel: 'Green', name: 'Quake'}},
+      {geometry: {type: 'Point', coordinates: [0, 0]}, properties: {iscurrent: 'false', eventtype: 'DR', alertlevel: 'Green', name: 'Old'}},
+      {geometry: null, properties: {iscurrent: 'true', eventtype: 'WF'}},
     ],
   });
-  assert.equal(out.polygons.length, 1);
-  assert.equal(out.polygons[0].label, 'Tornado Warning: Take cover');
-  assert.equal(out.points.length, 0);
+  assert.equal(out.points.length, 1);
+  assert.equal(out.points[0].label, 'Orange Flood in Test');
+  assert.deepEqual([out.points[0].lat, out.points[0].lng], [-5, 30]);
+  assert.equal(out.polygons.length, 0);
 });
 
 test('iss: parses a position and ignores an unusable one', () => {

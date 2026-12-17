@@ -1,29 +1,34 @@
-// Active US weather alerts from the National Weather Service.
-// Alerts that only name a zone, with no shape, are skipped.
+// Current disaster alerts worldwide from GDACS (UN and European Commission).
+// Earthquakes are left to the earthquake layer so they are not shown twice.
 
-const SHAPED = new Set(['Polygon', 'MultiPolygon']);
+const LEVEL_RANK = {Red: 3, Orange: 2, Green: 1};
 
 export const alerts = {
   id: 'alerts',
-  label: 'US weather alerts',
-  every: 120_000,
+  label: 'Disaster alerts (GDACS)',
+  every: 300_000,
   inputs: [],
-  url: () => 'https://api.weather.gov/alerts/active?status=actual',
+  url: () => 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/events4app',
 
   parse(json) {
-    const polygons = [];
+    const points = [];
     for (const feature of json.features ?? []) {
-      const geometry = feature?.geometry;
-      if (!geometry || !SHAPED.has(geometry.type)) continue;
-      const event = feature.properties?.event ?? 'Alert';
-      const headline = feature.properties?.headline ?? '';
-      polygons.push({
-        type: 'Feature',
-        geometry,
-        properties: {},
-        label: headline ? `${event}: ${headline}` : event,
+      const p = feature?.properties ?? {};
+      if (p.iscurrent !== 'true' || p.eventtype === 'EQ') continue;
+      const coords = feature?.geometry?.coordinates;
+      if (!Array.isArray(coords) || coords.length < 2) continue;
+      const [lng, lat] = coords;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      const level = LEVEL_RANK[p.alertlevel] ? p.alertlevel : 'Green';
+      points.push({
+        lat,
+        lng,
+        alt: 0.01,
+        r: level === 'Red' ? 0.9 : level === 'Orange' ? 0.7 : 0.5,
+        color: '#ffffff',
+        label: `${level} ${p.name ?? p.eventtype ?? ''}`.trim(),
       });
     }
-    return {points: [], polygons};
+    return {points, polygons: []};
   },
 };
