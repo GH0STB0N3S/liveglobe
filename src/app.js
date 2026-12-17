@@ -1,12 +1,12 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {layers} from './layers/index.js';
-import {createGlobe} from './globe.js';
-import {renderKeys, renderPanel} from './ui.js';
-import {fetchJSON} from './feed.js';
-import {createFlat} from './flat.js?v=6';
-import {createRegion} from './region.js';
-import {KEY_DEFS, getKey, setKey} from './keys.js';
+import {layers} from './layers/index.js?v=7';
+import {createGlobe} from './globe.js?v=7';
+import {renderKeys, renderPanel} from './ui.js?v=7';
+import {fetchJSON} from './feed.js?v=7';
+import {createFlat} from './flat.js?v=7';
+import {createRegion} from './region.js?v=7';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=7';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons, summary?}

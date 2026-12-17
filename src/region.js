@@ -1,5 +1,5 @@
 // Forecast for the middle of the view, from Open-Meteo (no API key).
-import {fetchJSON} from './feed.js';
+import {fetchJSON} from './feed.js?v=7';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 
