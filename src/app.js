@@ -1,16 +1,17 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=27';
-import {crossesKentucky} from './kentucky.js?v=27';
-import {startStars} from './stars.js?v=27';
-import {layers} from './layers/index.js?v=27';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=27';
-import {renderKeys, renderPanel} from './ui.js?v=27';
-import {fetchJSON} from './feed.js?v=27';
-import {createFlat} from './flat.js?v=27';
-import {createRegion} from './region.js?v=27';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=27';
-import {lookupRoute, knownRoute} from './route.js?v=27';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=28';
+import {crossesKentucky} from './kentucky.js?v=28';
+import {startStars} from './stars.js?v=28';
+import {createWeatherScreen} from './weather-screen.js?v=28';
+import {layers} from './layers/index.js?v=28';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=28';
+import {renderKeys, renderPanel} from './ui.js?v=28';
+import {fetchJSON} from './feed.js?v=28';
+import {createFlat} from './flat.js?v=28';
+import {createRegion} from './region.js?v=28';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=28';
+import {lookupRoute, knownRoute} from './route.js?v=28';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -171,6 +172,24 @@ function glossary(pairs) {
 }
 
 startStars(document.getElementById('stars'));
+
+// The weather screen is the default view. Its Globe button pans it off to the left to show the globe.
+const wxScreen = document.getElementById('weather-screen');
+const wxBackBtn = document.getElementById('to-weather');
+const wxLocateBtn = document.getElementById('locate');
+function showGlobe() {
+  wxScreen.classList.add('away');
+  wxBackBtn.hidden = false;
+  wxLocateBtn.hidden = false;
+}
+function showWeather() {
+  wxScreen.classList.remove('away');
+  wxBackBtn.hidden = true;
+  wxLocateBtn.hidden = true;
+}
+wxBackBtn.addEventListener('click', showWeather);
+wxLocateBtn.hidden = true; // the globe's LOCATE button stays hidden until the globe is showing
+createWeatherScreen(wxScreen, {onGlobe: showGlobe}).start();
 const globe = tryInit('globe', () => createGlobe(document.getElementById('globe'), {onPlaneClick: openPlane, onPointClick: openPoint}));
 globe?.resize(); // size to the globe's box on load, not the whole screen
 
