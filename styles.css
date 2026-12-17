@@ -438,3 +438,20 @@ button.row { cursor: pointer; }
 .chip .ti { font-size: 16px; vertical-align: -3px; margin-right: 4px; }
 
 .credits { margin: 10px 0 0; padding: 8px 10px; font: 11px/1.5 ui-monospace, Menlo, monospace; color: #9bffb8; border-top: 1px solid rgba(155,255,184,0.3); }
+
+/* LOCATE button: same square HUD look as the layer chips (final rule, overrides the earlier white button). */
+.locate {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 0;
+  border: 1px solid var(--mon);
+  background: rgba(0, 0, 0, 0.7);
+  color: var(--mon);
+  font: 16px ui-monospace, Menlo, monospace;
+  letter-spacing: 0;
+  text-transform: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+.locate:active { background: rgba(155, 255, 184, 0.15); }

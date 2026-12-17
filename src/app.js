@@ -1,15 +1,15 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=23';
-import {crossesKentucky} from './kentucky.js?v=23';
-import {layers} from './layers/index.js?v=23';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=23';
-import {renderKeys, renderPanel} from './ui.js?v=23';
-import {fetchJSON} from './feed.js?v=23';
-import {createFlat} from './flat.js?v=23';
-import {createRegion} from './region.js?v=23';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=23';
-import {lookupRoute, knownRoute} from './route.js?v=23';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=24';
+import {crossesKentucky} from './kentucky.js?v=24';
+import {layers} from './layers/index.js?v=24';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=24';
+import {renderKeys, renderPanel} from './ui.js?v=24';
+import {fetchJSON} from './feed.js?v=24';
+import {createFlat} from './flat.js?v=24';
+import {createRegion} from './region.js?v=24';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=24';
+import {lookupRoute, knownRoute} from './route.js?v=24';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
