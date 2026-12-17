@@ -7,6 +7,7 @@ import {fetchJSON} from './feed.js?v=8';
 import {createFlat} from './flat.js?v=8';
 import {createRegion} from './region.js?v=8';
 import {KEY_DEFS, getKey, setKey} from './keys.js?v=8';
+import {lookupRoute, knownRoute} from './route.js?v=8';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons, summary?}
@@ -31,6 +32,14 @@ function tryInit(name, fn) {
 }
 
 const planeCard = document.getElementById('plane');
+
+function routeRow(callsign) {
+  if (!callsign) return null;
+  const r = knownRoute(callsign.trim());
+  if (r === undefined) return 'route: looking up...';
+  if (r === null) return 'route: not in database';
+  return `route ${r.origin.icao || '?'} → ${r.destination.icao || '?'}`;
+}
 function showPlane(d) {
   const i = d.info;
   const rows = [
@@ -41,7 +50,14 @@ function showPlane(d) {
     i.speedKt !== null ? `speed ${i.speedKt} kt` : null,
     i.track !== null ? `heading ${i.track}°` : null,
     `icao ${i.hex}`,
+    routeRow(i.callsign),
   ].filter(Boolean);
+  if (i.callsign && knownRoute(i.callsign.trim()) === undefined) {
+    lookupRoute(i.callsign).then(() => {
+      publish();
+      if (!planeCard.hidden) showPlane(d);
+    }).catch((err) => problem(`route: ${err.message}`));
+  }
   planeCard.replaceChildren(...rows.map((r) => {
     const line = document.createElement('div');
     line.textContent = r;
@@ -161,6 +177,48 @@ function publish() {
   const planes = results.get('planes')?.points.length ?? 0;
   document.getElementById('planes-count').textContent = planes.toLocaleString('en-US');
   document.getElementById('planes-box').hidden = !runs.has('planes') && planes === 0;
+  const arcs = routeArcs(results.get('planes')?.points ?? []);
+  globe?.setArcs(arcs);
+  flat?.setArcs(arcs);
+  document.getElementById('routes-count').textContent = String(arcs.length);
+}
+
+// One dashed arc per aircraft whose route is known.
+function routeArcs(planePoints) {
+  const seen = new Set();
+  const arcs = [];
+  for (const p of planePoints) {
+    const cs = p.info?.callsign?.trim();
+    if (!cs || seen.has(cs)) continue;
+    seen.add(cs);
+    const r = knownRoute(cs);
+    if (!r) continue;
+    arcs.push({startLat: r.origin.lat, startLng: r.origin.lng, endLat: r.destination.lat, endLng: r.destination.lng});
+  }
+  return arcs;
+}
+
+// Looks up routes for up to 12 aircraft per refresh; cached, so each callsign is asked once.
+let routeErrorShown = false;
+async function resolveRoutes(planePoints) {
+  const todo = [];
+  for (const p of planePoints) {
+    const cs = p.info?.callsign?.trim();
+    if (cs && knownRoute(cs) === undefined && !todo.includes(cs)) todo.push(cs);
+    if (todo.length >= 12) break;
+  }
+  for (const cs of todo) {
+    try {
+      await lookupRoute(cs);
+    } catch (err) {
+      if (err.message !== 'HTTP 429' && !routeErrorShown) {
+        routeErrorShown = true;
+        problem(`routes: ${err.message}`);
+      }
+      break;
+    }
+    publish();
+  }
 }
 
 // Bottom readout: lat/lon of the view centre and the UTC clock.
@@ -210,6 +268,7 @@ function start(id) {
       const count = data.summary ?? `${n} ${n === 1 ? 'item' : 'items'}`;
       panel.setStatus(id, `ok ${new Date().toLocaleTimeString()} · ${count}`);
       publish();
+      if (id === 'planes') resolveRoutes(data.points);
     } catch (err) {
       if (run.controller.signal.aborted) return;
       if (err.message === 'HTTP 429') {

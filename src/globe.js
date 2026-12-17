@@ -13,7 +13,7 @@ function planeIcon(d, onPlaneClick) {
   svg.style.transform = `rotate(${d.track}deg)`;
   const path = document.createElementNS(NS, 'path');
   path.setAttribute('d', 'M12 2 L18 21 L12 17 L6 21 Z');
-  path.setAttribute('fill', '#ffffff');
+  path.setAttribute('fill', '#ffe066');
   svg.append(path);
   wrap.append(svg);
   wrap.addEventListener('click', (e) => {
@@ -53,6 +53,19 @@ export function createGlobe(container, {onPlaneClick = () => {}} = {}) {
     .htmlAltitude('alt')
     .htmlElement((d) => planeIcon(d, onPlaneClick));
 
+  // Dashed flight arcs from origin to destination, in the mockup's yellow.
+  world
+    .arcStartLat('startLat')
+    .arcStartLng('startLng')
+    .arcEndLat('endLat')
+    .arcEndLng('endLng')
+    .arcColor(() => ['rgba(255,230,120,0.95)', 'rgba(155,255,184,0.85)'])
+    .arcStroke(0.25)
+    .arcAltitudeAutoScale(0.3)
+    .arcDashLength(0.3)
+    .arcDashGap(0.15)
+    .arcDashAnimateTime(3000);
+
   const controls = world.controls();
   controls.autoRotate = false;
 
@@ -62,6 +75,9 @@ export function createGlobe(container, {onPlaneClick = () => {}} = {}) {
     },
     onChange(cb) {
       controls.addEventListener('change', () => cb(world.pointOfView()));
+    },
+    setArcs(arcs) {
+      world.arcsData(arcs);
     },
     setData(points, polygons) {
       const planes = points.filter((p) => p.kind === 'plane').slice(0, 300);

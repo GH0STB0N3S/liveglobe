@@ -2,6 +2,7 @@
 // with RainViewer radar on top. Layer points and alert shapes are drawn on it too.
 // Leaflet is loaded by a script tag in index.html.
 import {fetchJSON} from './feed.js?v=8';
+import {greatCircle} from './route.js?v=8';
 
 const EOX_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg';
 const EOX_ATTRIBUTION = 'Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)';
@@ -51,6 +52,7 @@ export function createFlat(container, {onExit, onProblem = () => {}, onMove = ()
 
   const pointLayer = L.layerGroup().addTo(map);
   const shapeLayer = L.layerGroup().addTo(map);
+  const arcLayer = L.layerGroup().addTo(map);
 
   let active = false;
   map.on('zoomend', () => {
@@ -76,6 +78,14 @@ export function createFlat(container, {onExit, onProblem = () => {}, onMove = ()
     center() {
       const c = map.getCenter();
       return {lat: c.lat, lng: c.lng};
+    },
+    setArcs(arcs) {
+      arcLayer.clearLayers();
+      for (const a of arcs) {
+        L.polyline(greatCircle({lat: a.startLat, lng: a.startLng}, {lat: a.endLat, lng: a.endLng}), {
+          color: '#ffe066', weight: 1.5, opacity: 0.9, dashArray: '6 6',
+        }).addTo(arcLayer);
+      }
     },
     setData(points, polygons) {
       pointLayer.clearLayers();
