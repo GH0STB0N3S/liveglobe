@@ -530,3 +530,26 @@ button.row { cursor: pointer; }
 .wx-scrub { flex: 1; accent-color: #9bffb8; }
 .wx-scrub-label { min-width: 62px; text-align: right; font-size: 13px; }
 .wx-full-cap { font-size: 10px; margin-top: 8px; opacity: 0.75; }
+
+/* Weather v34: conditions strip, Apple-style wind panel, full-width tiles in order */
+.wx-grid > .wx-tile { grid-column: 1 / span 2; aspect-ratio: auto; cursor: pointer; }
+.wx-cond { cursor: default; }
+.wx-cond-sub { font-size: 12px; margin-top: 2px; opacity: 0.8; }
+.wx-cond-row { display: flex; justify-content: space-between; gap: 4px; margin-top: 12px; }
+.wx-cond-col { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; flex: 1 1 0; }
+.wx-cond-time { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.wx-cond-icon { font-size: 26px; color: var(--mon); line-height: 1; }
+.wx-cond-temp { font-size: 15px; font-weight: 600; }
+.wx-wind { background: linear-gradient(160deg, #2f73d6, #4b93e8); background-image: none; border-color: rgba(255, 255, 255, 0.25); color: #fff; }
+.wx-wind .wx-tile-title, .wx-wind .wx-caption { color: #fff; }
+.wx-wind .wx-map { height: 200px; flex: none; position: relative; overflow: hidden; border: 0; margin-top: 8px; }
+.wx-temp .wx-map { height: 200px; flex: none; }
+.wx-streaks { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; pointer-events: none; opacity: 0.85; transform: rotate(var(--flow, 0deg));
+  background: repeating-linear-gradient(100deg, transparent 0 22px, rgba(200, 230, 255, 0.55) 22px 24px, transparent 24px 46px); }
+.wx-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 84px; height: 84px; border-radius: 50%; box-sizing: border-box; border: 3px solid #fff;
+  background: #2f7ee0; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: system-ui, sans-serif; }
+.wx-pin-dir { font-size: 12px; font-weight: 600; opacity: 0.9; }
+.wx-pin-speed { font-size: 28px; font-weight: 700; line-height: 1; }
+.wx-pin-unit { font-size: 11px; font-weight: 600; opacity: 0.9; }
+.wx-wind-legend { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+.wx-full-wind { position: relative; overflow: hidden; background: linear-gradient(160deg, #2f73d6, #4b93e8); border-color: transparent; color: #fff; }

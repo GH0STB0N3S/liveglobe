@@ -1,18 +1,19 @@
 // The default screen: weather for where you are.
-// Current conditions, then three map tiles: precipitation, wind and temperature.
-// Each tile shows the live hour; tapping one opens it full screen with a 12-hour scrubber.
+// Order: conditions strip, precipitation map, wind panel, temperature map.
+// Each tile shows the live hour; tapping a map or wind tile opens it full screen with a 12-hour scrubber.
 // Data is fetched as soon as the app opens: Open-Meteo (no key) for the numbers on a grid around you,
 // RainViewer (no key) for the radar frames. Your position is used only for these requests and is not saved.
-import {fetchJSON} from './feed.js?v=32';
+import {fetchJSON} from './feed.js?v=34';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
 const EOX_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg';
-const EOX_ATTRIBUTION = 'Sentinel-2 cloudless by EOX (CC BY 4.0)';
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const GRID_STEP = 0.75; // degrees between grid points
 const GRID_HALF = 2; // 5 x 5 grid, about 230 miles across
+const CENTER = (2 * GRID_HALF + 1) * GRID_HALF + GRID_HALF; // index of the grid point at your position
 const HOURS = 12;
+const COND_HOURS = 5; // Now plus the next four hours
 
 function el(tag, cls, text) {
   const node = document.createElement(tag);
@@ -43,6 +44,14 @@ function hourLabel(time, offset) {
   return `${((h + 11) % 12) + 1} ${suffix}`;
 }
 
+// Icon for one hour: rain beats cloud, cloud beats clear; moon at night.
+function condIcon(hourly, k, time) {
+  if (hourly.precipitation[k] > 0) return 'ti-droplet';
+  if (hourly.cloud_cover[k] > 60) return 'ti-cloud';
+  const h = Number(time.slice(11, 13));
+  return h < 6 || h >= 19 ? 'ti-moon' : 'ti-sun';
+}
+
 export function createWeatherScreen(root, {onGlobe}) {
   root.replaceChildren();
   const status = el('div', 'wx-status', 'waiting for your location');
@@ -54,6 +63,11 @@ export function createWeatherScreen(root, {onGlobe}) {
   share.hidden = true;
   const head = el('div', 'wx-head');
   head.append(status, now, feels, hilo, share);
+
+  // Conditions strip (static, live hour and the next four hours at your position)
+  const condTile = el('div', 'wx-tile wx-cond');
+  const condRow = el('div', 'wx-cond-row');
+  condTile.append(el('div', 'wx-tile-title', 'Conditions'), el('div', 'wx-cond-sub', 'Temperature (°F)'), condRow);
 
   // Tiles
   const tiles = {};
@@ -70,7 +84,12 @@ export function createWeatherScreen(root, {onGlobe}) {
     return t;
   }
   const grid = el('div', 'wx-grid');
-  grid.append(makeTile('rain', 'Precipitation', 'wx-rain'), makeTile('wind', 'Wind', 'wx-square'), makeTile('temp', 'Temperature', 'wx-square'));
+  grid.append(
+    condTile,
+    makeTile('rain', 'Precipitation', 'wx-rain'),
+    makeTile('wind', 'Wind', 'wx-wind'),
+    makeTile('temp', 'Temperature', 'wx-temp'),
+  );
   const reports = el('div', 'wx-reports', 'Weather reports: coming in the next step.');
   root.append(head, grid, reports);
 
@@ -100,7 +119,36 @@ export function createWeatherScreen(root, {onGlobe}) {
     return m;
   }
 
-  // Draws one hour of the grid on a map layer group: temperature, wind arrows or precipitation dots.
+  // Wind panel: blue, flowing streaks in the direction the wind blows, with a pin at your position.
+  function windPanel(host, i) {
+    host.replaceChildren();
+    if (!grid12) return;
+    const h = grid12[CENTER].hourly;
+    const k = startIdx + i;
+    const s = h.wind_speed_10m[k];
+    const d = h.wind_direction_10m[k];
+    host.style.setProperty('--flow', `${Math.round(d + 180)}deg`);
+    const streaks = el('div', 'wx-streaks');
+    const pin = el('div', 'wx-pin');
+    pin.append(el('div', 'wx-pin-dir', COMPASS[Math.round(d / 45) % 8]), el('div', 'wx-pin-speed', String(Math.round(s))), el('div', 'wx-pin-unit', 'MPH'));
+    host.append(streaks, pin, el('div', 'wx-wind-legend', `Wind (mph), from ${COMPASS[Math.round(d / 45) % 8]}`));
+  }
+
+  // Conditions strip: the live hour and the next four, at your position.
+  function paintConditions() {
+    condRow.replaceChildren();
+    if (!grid12) return;
+    const h = grid12[CENTER].hourly;
+    for (let i = 0; i < COND_HOURS; i++) {
+      const k = startIdx + i;
+      const col = el('div', 'wx-cond-col');
+      const icon = el('i', `ti ${condIcon(h, k, times[k])} wx-cond-icon`);
+      col.append(el('div', 'wx-cond-time', hourLabel(times[k], i)), icon, el('div', 'wx-cond-temp', `${Math.round(h.temperature_2m[k])}°`));
+      condRow.append(col);
+    }
+  }
+
+  // Draws one hour of the grid on a map layer group: temperature or precipitation dots.
   function paint(group, kind, i) {
     group.clearLayers();
     if (!grid12) return;
@@ -111,11 +159,6 @@ export function createWeatherScreen(root, {onGlobe}) {
         const t = h.temperature_2m[k];
         group.addLayer(window.L.circleMarker([p.lat, p.lng], {radius: 16, color: 'transparent', fillColor: tempColour(t), fillOpacity: 0.6, weight: 0})
           .bindTooltip(`${Math.round(t)}°`));
-      } else if (kind === 'wind') {
-        const s = h.wind_speed_10m[k];
-        const d = h.wind_direction_10m[k];
-        const icon = window.L.divIcon({className: 'wx-arrow-wrap', html: `<div class="wx-arrow" style="transform: rotate(${Math.round(d + 180)}deg)">➤</div>`, iconSize: [22, 22], iconAnchor: [11, 11]});
-        group.addLayer(window.L.marker([p.lat, p.lng], {icon, interactive: false}).bindTooltip(`${Math.round(s)} mph from ${COMPASS[Math.round(d / 45) % 8]}`));
       } else if (kind === 'rain') {
         const r = h.precipitation[k];
         if (r > 0) {
@@ -128,6 +171,10 @@ export function createWeatherScreen(root, {onGlobe}) {
 
   function fillTile(kind) {
     const t = tiles[kind];
+    if (kind === 'wind') {
+      windPanel(t.map, 0);
+      return;
+    }
     if (!t.mapObj) {
       t.mapObj = makeMap(t.map, false);
       if (!t.mapObj) return;
@@ -158,7 +205,7 @@ export function createWeatherScreen(root, {onGlobe}) {
     t.loop = setInterval(show, 800);
   }
 
-  // Full-screen view: one kind of map with a 12-hour scrubber.
+  // Full-screen view: one kind of map (or the wind panel) with a 12-hour scrubber.
   let full = null;
   function openFull(kind) {
     if (!grid12 || !window.L) return;
@@ -181,6 +228,19 @@ export function createWeatherScreen(root, {onGlobe}) {
     bar.append(scrub, label);
     wrap.append(title, close, mapEl, bar, cap);
     document.body.append(wrap); // above the menu and the bottom bar
+
+    if (kind === 'wind') {
+      mapEl.classList.add('wx-full-wind');
+      windPanel(mapEl, 0);
+      scrub.addEventListener('input', () => {
+        const i = Number(scrub.value);
+        windPanel(mapEl, i);
+        label.textContent = hourLabel(times[startIdx + i], i);
+      });
+      full = {wrap, map: null};
+      return;
+    }
+
     const m = makeMap(mapEl, true);
     const group = window.L.layerGroup().addTo(m);
     m.setView([center.lat, center.lng], 6, {animate: false});
@@ -195,7 +255,7 @@ export function createWeatherScreen(root, {onGlobe}) {
   }
   function closeFull() {
     if (!full) return;
-    full.map.remove();
+    if (full.map) full.map.remove();
     full.wrap.remove();
     full = null;
   }
@@ -203,7 +263,7 @@ export function createWeatherScreen(root, {onGlobe}) {
   async function loadGrid(lat, lng) {
     const pts = gridPoints(lat, lng);
     const url = `${FORECAST}?latitude=${pts.map((p) => p.lat.toFixed(2)).join(',')}&longitude=${pts.map((p) => p.lng.toFixed(2)).join(',')}` +
-      '&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation' +
+      '&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation,cloud_cover' +
       '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=2';
     const json = await fetchJSON(url);
     const list = Array.isArray(json) ? json : [json];
@@ -244,6 +304,7 @@ export function createWeatherScreen(root, {onGlobe}) {
         try {
           await Promise.all([loadCurrent(center.lat, center.lng), loadGrid(center.lat, center.lng), loadRadar()]);
           status.textContent = 'your location';
+          paintConditions();
           for (const kind of ['rain', 'wind', 'temp']) fillTile(kind);
         } catch (err) {
           status.textContent = `weather: ${err.message}`;
