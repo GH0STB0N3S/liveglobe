@@ -1,5 +1,5 @@
 // Wraps globe.gl. Only this module touches the library's global.
-import {escapeHtml} from './util.js?v=41';
+import {escapeHtml} from './util.js?v=42';
 
 // Outline icon per data kind (Tabler webfont, loaded in index.html).
 const KIND_ICON = {plane: 'ti-plane', quake: 'ti-wave-sine', alert: 'ti-alert-triangle', iss: 'ti-satellite', me: 'ti-current-location'};
@@ -9,7 +9,7 @@ function markerIcon(d, onPlaneClick, onPointClick) {
   if (d.kind !== 'plane') {
     const i = document.createElement('i');
     i.className = `ti ${d.icon ?? KIND_ICON[d.kind] ?? 'ti-circle-dot'} marker-icon`;
-    i.style.color = '#9bffb8';
+    i.style.color = '#f3e9d2';
     i.setAttribute('aria-hidden', 'true');
     i.addEventListener('click', (e) => { e.stopPropagation(); onPointClick(d); });
     const w = document.createElement('div');
@@ -88,7 +88,7 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
     .arcStartLng('startLng')
     .arcEndLat('endLat')
     .arcEndLng('endLng')
-    .arcColor(() => ['rgba(255,230,120,0.95)', 'rgba(155,255,184,0.85)'])
+    .arcColor(() => ['rgba(255,230,120,0.95)', 'rgba(243, 233, 210,0.85)'])
     .arcStroke(0.25)
     .arcAltitudeAutoScale(0.3)
     .arcDashLength(0.3)

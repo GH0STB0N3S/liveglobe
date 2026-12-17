@@ -391,7 +391,7 @@ input[type="checkbox"] {
 }
 
 /* ---- Green monitor look (from the air-traffic and weather mockups) ---- */
-:root { --mon: #9bffb8; --mon-dim: rgba(155, 255, 184, 0.55); --mon-line: rgba(155, 255, 184, 0.7); }
+:root { --mon: #f3e9d2; --mon-dim: rgba(243, 233, 210, 0.55); --mon-line: rgba(243, 233, 210, 0.7); }
 #mon-head { position: fixed; top: 0; left: 0; right: 0; z-index: 9; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 14px; color: var(--mon); font-family: "Share Tech Mono", ui-monospace, Menlo, monospace; font-size: 12px; border-bottom: 1px solid var(--mon-line); background: linear-gradient(to bottom, rgba(0,0,0,0.75), rgba(0,0,0,0)); pointer-events: none; }
 #mon-head i { font-style: normal; }
 .mon-title { letter-spacing: 0.04em; }
@@ -421,23 +421,23 @@ input[type="checkbox"] {
 #sheet { position: fixed; left: 18px; right: 18px; top: 50%; transform: translateY(-50%); max-height: 72vh; overflow-y: auto; z-index: 30; background: rgba(0, 0, 0, 0.92); border: 1px solid var(--mon); padding: 12px 14px; font-family: "Share Tech Mono", ui-monospace, Menlo, monospace; color: var(--mon); font-size: 12px; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--mon-line); padding-bottom: 6px; margin-bottom: 8px; letter-spacing: 0.06em; }
 #sheet-x { font: inherit; font-size: 18px; line-height: 1; color: var(--mon); background: none; border: 0; cursor: pointer; }
-#sheet .row { display: block; width: 100%; text-align: left; font: inherit; font-size: 12px; color: var(--mon); background: none; border: 0; border-bottom: 1px solid rgba(155, 255, 184, 0.15); padding: 7px 0; }
+#sheet .row { display: block; width: 100%; text-align: left; font: inherit; font-size: 12px; color: var(--mon); background: none; border: 0; border-bottom: 1px solid rgba(243, 233, 210, 0.15); padding: 7px 0; }
 button.row { cursor: pointer; }
 #sheet button.row:hover { color: #ffffff; }
 #sheet #panel, #sheet #keys { position: static !important; width: auto !important; max-height: none !important; margin: 0 !important; box-shadow: none !important; background: none !important; border: 0 !important; }
 #sheet #weather { font-family: inherit; line-height: 1.7; }
-#sheet #weather div { border-bottom: 1px solid rgba(155, 255, 184, 0.15); padding: 4px 0; }
+#sheet #weather div { border-bottom: 1px solid rgba(243, 233, 210, 0.15); padding: 4px 0; }
 #stash { display: none; }
 
 /* Aircraft callouts: hidden at world scale, shown when the globe is zoomed in. */
-.plane-tag { display: none; margin-left: 4px; font: 10px "Share Tech Mono", ui-monospace, Menlo, monospace; color: #9bffb8; white-space: nowrap; text-shadow: 0 0 2px #000, 0 0 2px #000; pointer-events: none; }
+.plane-tag { display: none; margin-left: 4px; font: 10px "Share Tech Mono", ui-monospace, Menlo, monospace; color: #f3e9d2; white-space: nowrap; text-shadow: 0 0 2px #000, 0 0 2px #000; pointer-events: none; }
 #globe.labels-on .plane-tag { display: inline; }
 
 /* Map markers and chip icons: outline icons from the Tabler webfont. */
 .marker-icon { font-size: 12px; line-height: 1; color: #ffe066; text-shadow: 0 0 2px #000; display: inline-block; }
 .chip .ti { font-size: 16px; vertical-align: -3px; margin-right: 4px; }
 
-.credits { margin: 10px 0 0; padding: 8px 10px; font: 11px/1.5 "Share Tech Mono", ui-monospace, Menlo, monospace; color: #9bffb8; border-top: 1px solid rgba(155,255,184,0.3); }
+.credits { margin: 10px 0 0; padding: 8px 10px; font: 11px/1.5 "Share Tech Mono", ui-monospace, Menlo, monospace; color: #f3e9d2; border-top: 1px solid rgba(243, 233, 210,0.3); }
 
 /* LOCATE button: frosted pill with a fine grid inlay (mockup C). Final rule, overrides the earlier white button. */
 .locate {
@@ -445,13 +445,13 @@ button.row { cursor: pointer; }
   height: auto;
   padding: 10px 16px;
   border-radius: 40px;
-  border: 2px solid rgba(155, 255, 184, 0.6);
-  background-color: rgba(155, 255, 184, 0.11);
-  background-image: linear-gradient(rgba(155, 255, 184, 0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(155, 255, 184, 0.10) 1px, transparent 1px);
+  border: 2px solid rgba(243, 233, 210, 0.6);
+  background-color: rgba(243, 233, 210, 0.11);
+  background-image: linear-gradient(rgba(243, 233, 210, 0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(243, 233, 210, 0.10) 1px, transparent 1px);
   background-size: 8px 8px;
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  color: #9bffb8;
+  color: #f3e9d2;
   font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -479,7 +479,7 @@ button.row { cursor: pointer; }
 .wx-feels, .wx-hilo { font-size: 13px; margin-top: 4px; }
 .wx-share { font: inherit; font-size: 12px; margin-top: 10px; padding: 8px 12px; color: var(--mon); background: rgba(0,0,0,0.6); border: 1px solid var(--mon); cursor: pointer; }
 .wx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.wx-tile { position: relative; min-width: 0; padding: 10px; background: rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid var(--mon-line); background-image: linear-gradient(rgba(155,255,184,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(155,255,184,0.07) 1px, transparent 1px); background-size: 8px 8px; aspect-ratio: 1 / 1; overflow: hidden; }
+.wx-tile { position: relative; min-width: 0; padding: 10px; background: rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid var(--mon-line); background-image: linear-gradient(rgba(243, 233, 210,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(243, 233, 210,0.07) 1px, transparent 1px); background-size: 8px 8px; aspect-ratio: 1 / 1; overflow: hidden; }
 .wx-rain { grid-column: 1 / span 2; aspect-ratio: auto; }
 .wx-temps { grid-column: 1 / span 2; aspect-ratio: auto; }
 .wx-tile-title { font-size: 11px; letter-spacing: 0.06em; opacity: 0.85; }
@@ -490,11 +490,11 @@ button.row { cursor: pointer; }
 .wx-bars { display: flex; align-items: flex-end; gap: 4px; height: 80px; margin-top: 10px; }
 .wx-bar { flex: 1; background: var(--mon); opacity: 0.85; min-width: 4px; }
 .wx-reports { margin-top: 12px; font-size: 12px; opacity: 0.85; }
-.wx-globe { position: fixed; right: 16px; bottom: 16px; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 10px 14px; color: #9bffb8; background: rgba(155,255,184,0.11); border: 2px solid rgba(155,255,184,0.6); border-radius: 40px; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); cursor: pointer; }
-.wx-back { position: fixed; top: calc(56px + env(safe-area-inset-top)); left: 14px; z-index: 7; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; padding: 8px 12px; color: #9bffb8; background: rgba(0,0,0,0.6); border: 1px solid var(--mon); cursor: pointer; }
+.wx-globe { position: fixed; right: 16px; bottom: 16px; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 10px 14px; color: #f3e9d2; background: rgba(243, 233, 210,0.11); border: 2px solid rgba(243, 233, 210,0.6); border-radius: 40px; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); cursor: pointer; }
+.wx-back { position: fixed; top: calc(56px + env(safe-area-inset-top)); left: 14px; z-index: 7; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; padding: 8px 12px; color: #f3e9d2; background: rgba(0,0,0,0.6); border: 1px solid var(--mon); cursor: pointer; }
 
 /* MENU: bottom pill; its options open as a vertical list above the bottom bar. */
-.menu-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: 58px; z-index: 8; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 9px 22px; border-radius: 40px; color: #9bffb8; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(155, 255, 184, 0.6); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); cursor: pointer; }
+.menu-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: 58px; z-index: 8; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 9px 22px; border-radius: 40px; color: #f3e9d2; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(243, 233, 210, 0.6); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); cursor: pointer; }
 #stash.open { display: flex; flex-direction: column; gap: 10px; position: fixed; left: 12px; right: 12px; bottom: 104px; max-height: 58vh; overflow-y: auto; z-index: 9; padding: 10px; box-sizing: border-box; background: rgba(0, 0, 0, 0.82); border: 1px solid var(--mon); }
 #stash.open #panel, #stash.open #keys { position: static !important; width: auto !important; max-height: none !important; margin: 0 !important; box-shadow: none !important; background: none !important; border: 0 !important; }
 
@@ -511,7 +511,7 @@ button.row { cursor: pointer; }
 #stash.open #bar { display: flex; flex-direction: column; gap: 6px; position: static; left: auto; right: auto; bottom: auto; z-index: auto; overflow: visible; }
 #stash.open #bar .chip { width: 100%; text-align: left; }
 #stash.open #locate { display: block; position: static !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important; width: 100%; box-sizing: border-box; }
-#stash.open .menu-item { display: block; width: 100%; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 10px 14px; color: #9bffb8; background: rgba(155, 255, 184, 0.11); border: 2px solid rgba(155, 255, 184, 0.6); border-radius: 40px; cursor: pointer; box-sizing: border-box; }
+#stash.open .menu-item { display: block; width: 100%; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 10px 14px; color: #f3e9d2; background: rgba(243, 233, 210, 0.11); border: 2px solid rgba(243, 233, 210, 0.6); border-radius: 40px; cursor: pointer; box-sizing: border-box; }
 
 /* Weather tiles: live map in each tile; wind arrows; full-screen view with a 12-hour scrubber. */
 .wx-rain { grid-column: 1 / span 2; aspect-ratio: auto; cursor: pointer; }
@@ -521,13 +521,13 @@ button.row { cursor: pointer; }
 .wx-tile { display: flex; flex-direction: column; }
 .wx-caption { font-size: 10px; margin-top: 4px; opacity: 0.75; }
 .wx-arrow-wrap { background: none; border: 0; }
-.wx-arrow { font-size: 18px; line-height: 22px; text-align: center; color: #9bffb8; text-shadow: 0 0 2px #000; }
+.wx-arrow { font-size: 18px; line-height: 22px; text-align: center; color: #f3e9d2; text-shadow: 0 0 2px #000; }
 .wx-full { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; padding: 56px 12px 16px; box-sizing: border-box; background: #000; font-family: "Share Tech Mono", ui-monospace, Menlo, monospace; color: var(--mon); }
 .wx-full-title { font-size: 14px; letter-spacing: 0.06em; }
-.wx-full-close { position: absolute; top: 14px; right: 12px; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; color: #9bffb8; background: rgba(0,0,0,0.7); border: 1px solid var(--mon); padding: 6px 10px; cursor: pointer; }
+.wx-full-close { position: absolute; top: 14px; right: 12px; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; color: #f3e9d2; background: rgba(0,0,0,0.7); border: 1px solid var(--mon); padding: 6px 10px; cursor: pointer; }
 .wx-full-map { flex: 1 1 auto; min-height: 200px; margin: 10px 0; border: 1px solid var(--mon-line); }
 .wx-full-bar { display: flex; align-items: center; gap: 12px; }
-.wx-scrub { flex: 1; accent-color: #9bffb8; }
+.wx-scrub { flex: 1; accent-color: #f3e9d2; }
 .wx-scrub-label { min-width: 62px; text-align: right; font-size: 13px; }
 .wx-full-cap { font-size: 10px; margin-top: 8px; opacity: 0.75; }
 
@@ -558,10 +558,10 @@ button.row { cursor: pointer; }
 .wx-tabs { display: flex; margin: 0 0 12px; border: 1px solid var(--mon-line); background: rgba(0, 0, 0, 0.55); }
 .wx-tab { flex: 1 1 0; font: inherit; font-size: 13px; letter-spacing: 0.06em; padding: 10px 0; color: var(--mon); background: transparent; border: 0; cursor: pointer; }
 .wx-tab + .wx-tab { border-left: 1px solid var(--mon-line); }
-.wx-tab[aria-selected="true"] { background: rgba(155, 255, 184, 0.18); font-weight: 700; }
+.wx-tab[aria-selected="true"] { background: rgba(243, 233, 210, 0.18); font-weight: 700; }
 .wx-pane[hidden] { display: none; }
 .wx-local { grid-column: 1 / span 2; padding: 10px; background: rgba(0, 0, 0, 0.55); border: 1px solid var(--mon-line); }
-.wx-local-btn { font: inherit; font-size: 12px; margin-top: 8px; padding: 8px 12px; color: var(--mon); background: rgba(155, 255, 184, 0.11); border: 2px solid rgba(155, 255, 184, 0.6); border-radius: 40px; cursor: pointer; }
+.wx-local-btn { font: inherit; font-size: 12px; margin-top: 8px; padding: 8px 12px; color: var(--mon); background: rgba(243, 233, 210, 0.11); border: 2px solid rgba(243, 233, 210, 0.6); border-radius: 40px; cursor: pointer; }
 .wx-local-btn:disabled { opacity: 0.5; }
 .wx-local-status { font-size: 11px; margin-top: 8px; opacity: 0.85; }
 .wx-stories { margin-top: 6px; }
@@ -598,7 +598,7 @@ button.row { cursor: pointer; }
 
 /* Location block gets the same frosted glass as the tiles (v40) */
 .wx-head { padding: 14px 12px 16px; margin-bottom: 12px; background: rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid var(--mon-line);
-  background-image: linear-gradient(rgba(155,255,184,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(155,255,184,0.07) 1px, transparent 1px); background-size: 8px 8px; }
+  background-image: linear-gradient(rgba(243, 233, 210,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(243, 233, 210,0.07) 1px, transparent 1px); background-size: 8px 8px; }
 
 /* Faded colour try (v41): no grey filter; the moving line stays; weather screen gets the faded palette */
 .grey-screen { backdrop-filter: none; -webkit-backdrop-filter: none; -webkit-mask-image: none; mask-image: none;

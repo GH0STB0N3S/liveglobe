@@ -1,17 +1,17 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=41';
-import {crossesKentucky} from './kentucky.js?v=41';
-import {startStars} from './stars.js?v=41';
-import {createWeatherScreen} from './weather-screen.js?v=41';
-import {layers} from './layers/index.js?v=41';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=41';
-import {renderKeys, renderPanel} from './ui.js?v=41';
-import {fetchJSON} from './feed.js?v=41';
-import {createFlat} from './flat.js?v=41';
-import {createRegion} from './region.js?v=41';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=41';
-import {lookupRoute, knownRoute} from './route.js?v=41';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=42';
+import {crossesKentucky} from './kentucky.js?v=42';
+import {startStars} from './stars.js?v=42';
+import {createWeatherScreen} from './weather-screen.js?v=42';
+import {layers} from './layers/index.js?v=42';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=42';
+import {renderKeys, renderPanel} from './ui.js?v=42';
+import {fetchJSON} from './feed.js?v=42';
+import {createFlat} from './flat.js?v=42';
+import {createRegion} from './region.js?v=42';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=42';
+import {lookupRoute, knownRoute} from './route.js?v=42';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -215,7 +215,7 @@ locateBtn.addEventListener('click', () => {
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
       // Mark the spot, then go straight to a close view over it (the zoom view, at LOCATE_ZOOM).
-      userPoint = {lat, lng, alt: 0.01, r: 0.12, color: '#9bffb8', kind: 'me', label: 'You are here', info: null};
+      userPoint = {lat, lng, alt: 0.01, r: 0.12, color: '#f3e9d2', kind: 'me', label: 'You are here', info: null};
       publish();
       if (flat) {
         if (!flatMode) {
