@@ -1,14 +1,14 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector} from './layers/planes.js?v=13';
-import {layers} from './layers/index.js?v=13';
-import {createGlobe} from './globe.js?v=13';
-import {renderKeys, renderPanel} from './ui.js?v=13';
-import {fetchJSON} from './feed.js?v=13';
-import {createFlat} from './flat.js?v=13';
-import {createRegion} from './region.js?v=13';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=13';
-import {lookupRoute, knownRoute} from './route.js?v=13';
+import {projectPlane, trackVector} from './layers/planes.js?v=14';
+import {layers} from './layers/index.js?v=14';
+import {createGlobe} from './globe.js?v=14';
+import {renderKeys, renderPanel} from './ui.js?v=14';
+import {fetchJSON} from './feed.js?v=14';
+import {createFlat} from './flat.js?v=14';
+import {createRegion} from './region.js?v=14';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=14';
+import {lookupRoute, knownRoute} from './route.js?v=14';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -172,16 +172,28 @@ locateBtn.addEventListener('click', () => {
   );
 });
 
+// Switches a layer on or off. Used by the menu checkboxes and the layer chips.
+function setLayerOn(id, on) {
+  if (on) {
+    start(id);
+  } else {
+    stop(id);
+    results.delete(id);
+    publish();
+    setStatus(id, 'off');
+  }
+}
+
+function toggleLayer(id) {
+  const box = document.getElementById(`on-${id}`);
+  if (!box) return;
+  box.checked = !box.checked;
+  setLayerOn(id, box.checked);
+}
+
 const panel = renderPanel(document.getElementById('panel'), layers, {
   onToggle(id, on) {
-    if (on) {
-      start(id);
-    } else {
-      stop(id);
-      results.delete(id);
-      publish();
-      setStatus(id, 'off');
-    }
+    setLayerOn(id, on);
   },
   onInput(id) {
     if (runs.has(id)) start(id);
@@ -281,14 +293,34 @@ function addChip(id, text, onClick) {
   b.type = 'button';
   b.className = 'chip';
   b.textContent = text;
-  b.addEventListener('click', onClick);
+  if (onClick) b.addEventListener('click', onClick);
   bar.append(b);
   chips.set(id, b);
 }
 
 addChip('weather', 'WEATHER', () => openSheet('WEATHER', [], {borrow: [weatherEl]}));
+// Layer chips: a quick tap switches the layer on or off; holding the chip opens its popup.
+function bindLayerChip(b, id) {
+  let timer = null;
+  let held = false;
+  const cancel = () => clearTimeout(timer);
+  b.addEventListener('pointerdown', () => {
+    held = false;
+    timer = setTimeout(() => { held = true; openLayerList(id); }, 500);
+  });
+  b.addEventListener('pointerup', () => {
+    cancel();
+    if (!held) toggleLayer(id);
+  });
+  b.addEventListener('pointerleave', cancel);
+  b.addEventListener('pointercancel', cancel);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 for (const id of Object.keys(SHORT)) {
-  if (byId.has(id)) addChip(id, SHORT[id], () => openLayerList(id));
+  if (byId.has(id)) {
+    addChip(id, SHORT[id], null);
+    bindLayerChip(chips.get(id), id);
+  }
 }
 
 function updateChips() {
