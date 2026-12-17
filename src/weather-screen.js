@@ -4,9 +4,11 @@
 // Data is fetched when the app opens: Open-Meteo (no key) for the numbers on a grid around you,
 // RainViewer (no key) for the radar frames. Local news is fetched when you press its button.
 // Your position is used only for these requests and is not saved.
-import {fetchJSON} from './feed.js?v=55';
-import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=55';
-import {createPlaneRadar} from './plane-radar.js?v=55';
+import {fetchJSON} from './feed.js?v=56';
+import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=56';
+import {createPlaneRadar} from './plane-radar.js?v=56';
+import {startLavaLamp} from './lava-lamp.js?v=56';
+import {minutesOf, clockLabel, sunFraction, skyState, skyPhrase} from './sun-math.js?v=56';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
@@ -90,15 +92,33 @@ export function createWeatherScreen(root, {onGlobe}) {
   const newsPane = el('div', 'wx-pane');
   newsPane.hidden = true;
 
+  // Top card: location and temperature on the left, feels-like and high/low on the right,
+  // then the sunrise-to-sunset bar with the sun's place, sunrise and sunset times, and one sky sentence.
+  const lava = el('canvas', 'wx-lava');
+  lava.setAttribute('aria-hidden', 'true');
   const status = el('div', 'wx-status', 'waiting for your location');
   const now = el('div', 'wx-now');
   const feels = el('div', 'wx-feels');
   const hilo = el('div', 'wx-hilo');
+  const headTop = el('div', 'wx-head-top');
+  headTop.append(el('div', 'wx-head-left', undefined), el('div', 'wx-head-right', undefined));
+  headTop.firstChild.append(status, now);
+  headTop.lastChild.append(feels, hilo);
+  const sunNow = el('div', 'wx-sun-now');
+  const sunBar = el('div', 'wx-sun-bar');
+  const sunDone = el('div', 'wx-sun-done');
+  const sunDot = el('div', 'wx-sun-dot');
+  sunBar.append(sunDone, sunDot);
+  const sunTimes = el('div', 'wx-sun-times');
+  const sunRise = el('span', 'wx-sun-rise');
+  const sunSet = el('span', 'wx-sun-set');
+  sunTimes.append(sunRise, sunSet);
+  const sky = el('div', 'wx-sky');
   const share = el('button', 'wx-share', 'Share location');
   share.type = 'button';
   share.hidden = true;
   const head = el('div', 'wx-head');
-  head.append(status, now, feels, hilo, share);
+  head.append(lava, headTop, sunNow, sunBar, sunTimes, sky, share);
 
   // Conditions strip (static, live hour and the next four hours at your position)
   const condTile = el('div', 'wx-tile wx-cond');
@@ -144,9 +164,12 @@ export function createWeatherScreen(root, {onGlobe}) {
   newsPane.append(el('div', 'wx-tile-title', 'Top news, worldwide'), natStatus, natList);
 
   root.append(tabs, weatherPane, newsPane);
+  startLavaLamp(lava);
+  setInterval(paintSun, 60 * 1000); // keeps the "now" marker and time current
 
   // Data kept after it loads.
   let grid12 = null; // array of grid points: {lat, lng, hourly}
+  let sun = null; // {rise, set}: minutes after midnight, at your position today
   let times = [];
   let startIdx = 0;
   let radarHost = '';
@@ -367,12 +390,42 @@ export function createWeatherScreen(root, {onGlobe}) {
   async function loadCurrent(lat, lng) {
     const url = `${FORECAST}?latitude=${lat.toFixed(2)}&longitude=${lng.toFixed(2)}` +
       '&current=temperature_2m,apparent_temperature' +
-      '&daily=temperature_2m_max,temperature_2m_min' +
+      '&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset' +
       '&temperature_unit=fahrenheit&timezone=auto&forecast_days=1';
     const json = await fetchJSON(url);
     now.textContent = `${Math.round(json.current.temperature_2m)}°`;
     feels.textContent = `Feels like ${Math.round(json.current.apparent_temperature)}°`;
     hilo.textContent = `H:${Math.round(json.daily.temperature_2m_max[0])}°  L:${Math.round(json.daily.temperature_2m_min[0])}°`;
+    sun = {rise: minutesOf(json.daily.sunrise[0]), set: minutesOf(json.daily.sunset[0])};
+    paintSun();
+  }
+
+  // Sun bar: where the sun is between sunrise and sunset right now, with both times.
+  function paintSun() {
+    if (!sun) return;
+    const d = new Date();
+    const nowMin = d.getHours() * 60 + d.getMinutes();
+    const f = sunFraction(nowMin, sun.rise, sun.set);
+    sunDone.style.width = `${f * 100}%`;
+    sunDot.style.left = `${f * 100}%`;
+    sunNow.style.left = `${f * 100}%`;
+    // Near the ends the label slides inside the card instead of running past its edge.
+    sunNow.style.transform = f < 0.2 ? 'none' : f > 0.8 ? 'translateX(-100%)' : 'translateX(-50%)';
+    sunNow.textContent = `now ${clockLabel(nowMin)}`;
+    sunRise.textContent = `sunrise ${clockLabel(sun.rise)}`;
+    sunSet.textContent = `sunset ${clockLabel(sun.set)}`;
+  }
+
+  // Sky sentence for the next twelve hours, at your position.
+  function paintSky() {
+    if (!grid12) return;
+    const h = grid12[CENTER].hourly;
+    const states = [];
+    for (let i = 0; i < HOURS && startIdx + i < times.length; i++) {
+      const k = startIdx + i;
+      states.push(skyState(h.precipitation[k], h.cloud_cover[k]));
+    }
+    sky.textContent = skyPhrase(states, (i) => hourLabel(times[startIdx + i], i));
   }
 
   async function loadRadar() {
@@ -474,6 +527,7 @@ export function createWeatherScreen(root, {onGlobe}) {
           await Promise.all([loadCurrent(center.lat, center.lng), loadGrid(center.lat, center.lng), loadRadar()]);
           status.textContent = 'your location';
           paintConditions();
+          paintSky();
           for (const kind of ['rain', 'wind']) fillTile(kind);
           refreshLocal(false);
         } catch (err) {

@@ -672,3 +672,26 @@ body.globe-on #glayers-wrap { display: flex; }
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
 }
+
+/* Top card (v56): location and temperature left, feels-like and high/low right, then the sun bar,
+   sunrise and sunset times, and one sky sentence. Greyscale lava lamp behind the glass. */
+#weather-screen .wx-head { position: relative; isolation: isolate; overflow: hidden; text-align: left; padding: 14px 16px 16px; margin-bottom: 12px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  background-color: rgba(0, 0, 0, 0.35); background-image: none; }
+#weather-screen .wx-head::before { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image: repeating-conic-gradient(rgba(255, 255, 255, 0.18) 0% 25%, transparent 0% 50%); background-size: 14px 14px; }
+#weather-screen .wx-lava { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+#weather-screen .wx-head > *:not(.wx-lava) { position: relative; z-index: 1; }
+#weather-screen .wx-head-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+#weather-screen .wx-head-right { text-align: right; }
+#weather-screen .wx-head .wx-status, #weather-screen .wx-head .wx-feels, #weather-screen .wx-head .wx-hilo, #weather-screen .wx-head .wx-sun-times, #weather-screen .wx-head .wx-sky { color: #f4f4f4; }
+#weather-screen .wx-head .wx-status { font-size: 17px; }
+#weather-screen .wx-head .wx-now { font-size: 84px; line-height: 1; margin-top: 4px; }
+#weather-screen .wx-head .wx-feels, #weather-screen .wx-head .wx-hilo { font-size: 17px; margin-top: 4px; }
+#weather-screen .wx-sun-now { position: relative; width: max-content; transform: translateX(-50%); margin-top: 14px; font-size: 17px; color: #f4f4f4; }
+#weather-screen .wx-sun-bar { position: relative; height: 28px; margin-top: 4px;
+  background: linear-gradient(#8a8a8a, #8a8a8a) 0 50% / 100% 8px no-repeat, linear-gradient(#ffffff, #ffffff) 0 50% / 3px 28px no-repeat, linear-gradient(#8a8a8a, #8a8a8a) 100% 50% / 3px 28px no-repeat; }
+#weather-screen .wx-sun-done { position: absolute; left: 0; top: 50%; height: 8px; transform: translateY(-50%); background: #ffffff; }
+#weather-screen .wx-sun-dot { position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 3px #000000, 0 0 12px rgba(255, 255, 255, 0.7); transform: translate(-50%, -50%); }
+#weather-screen .wx-sun-times { display: flex; justify-content: space-between; margin-top: 10px; font-size: 17px; }
+#weather-screen .wx-sky { margin-top: 12px; font-size: 17px; font-weight: 700; line-height: 1.35; }
+#weather-screen .wx-head .wx-share { position: relative; z-index: 1; }
