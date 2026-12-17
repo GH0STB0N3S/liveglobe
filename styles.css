@@ -583,3 +583,7 @@ button.row { cursor: pointer; }
 .wx-cross::after { top: 50%; left: -10px; right: -10px; height: 2px; margin-top: -1px; }
 .wx-tlabel-wrap { background: none; border: 0; }
 .wx-tlabel { font: 700 12px ui-monospace, Menlo, monospace; line-height: 20px; height: 20px; text-align: center; color: #000; border: 1px solid rgba(0, 0, 0, 0.5); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+
+/* Weather fonts (v37): Orbitron headings and numbers, Share Tech Mono body */
+#weather-screen { font-family: "Share Tech Mono", ui-monospace, Menlo, monospace; }
+.wx-now, .wx-tab, .wx-tile-title, .wx-pin-speed, .wx-full-title, .wx-cond-temp { font-family: Orbitron, "Share Tech Mono", monospace; }

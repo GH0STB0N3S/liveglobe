@@ -4,8 +4,8 @@
 // Data is fetched when the app opens: Open-Meteo (no key) for the numbers on a grid around you,
 // RainViewer (no key) for the radar frames. Local news is fetched when you press its button.
 // Your position is used only for these requests and is not saved.
-import {fetchJSON} from './feed.js?v=36';
-import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=36';
+import {fetchJSON} from './feed.js?v=37';
+import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=37';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
@@ -133,7 +133,6 @@ export function createWeatherScreen(root, {onGlobe}) {
     condTile,
     makeTile('rain', 'Precipitation', 'wx-rain'),
     makeTile('wind', 'Wind', 'wx-wind'),
-    makeTile('temp', 'Temperature', 'wx-temp'),
     localBox,
   );
   weatherPane.append(head, grid);
@@ -449,7 +448,7 @@ export function createWeatherScreen(root, {onGlobe}) {
           await Promise.all([loadCurrent(center.lat, center.lng), loadGrid(center.lat, center.lng), loadRadar()]);
           status.textContent = 'your location';
           paintConditions();
-          for (const kind of ['rain', 'wind', 'temp']) fillTile(kind);
+          for (const kind of ['rain', 'wind']) fillTile(kind);
         } catch (err) {
           status.textContent = `weather: ${err.message}`;
         }
