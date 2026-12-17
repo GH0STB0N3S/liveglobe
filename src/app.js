@@ -4,7 +4,7 @@ import {layers} from './layers/index.js';
 import {createGlobe} from './globe.js';
 import {renderKeys, renderPanel} from './ui.js';
 import {fetchJSON} from './feed.js';
-import {createFlat} from './flat.js';
+import {createFlat} from './flat.js?v=6';
 import {createRegion} from './region.js';
 import {KEY_DEFS, getKey, setKey} from './keys.js';
 

@@ -26,7 +26,7 @@ export function createFlat(container, {onExit, onProblem = () => {}}) {
   tiles.on('tileerror', (e) => {
     if (!reported) {
       reported = true;
-      onProblem(`NASA tile failed: ${e.coords ? e.coords.z : '?'}/${e.coords ? e.coords.x : '?'} ${e.tile?.src ?? ''}`);
+      onProblem(`Satellite tile failed: ${e.coords ? e.coords.z : '?'}/${e.coords ? e.coords.x : '?'} ${e.tile?.src ?? ''}`);
     }
   });
   const pointLayer = L.layerGroup().addTo(map);
