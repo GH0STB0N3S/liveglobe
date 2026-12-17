@@ -37,11 +37,16 @@ test('planes: drops aircraft without a position and converts feet to globe units
   assert.equal(out.points[1].label, 'fff000 0 ft');
 });
 
-test('planes: url is the saved snapshot (inputs do not change it)', () => {
-  const snap = 'https://raw.githubusercontent.com/GH0STB0N3S/liveglobe/data/planes.json';
-  assert.equal(planes.url({lat: '40', lon: '-100', radiusNm: '300'}), snap);
-  assert.equal(planes.url({lat: '95', lon: '-200', radiusNm: '0'}), snap);
-  assert.equal(planes.url({lat: 'nonsense', lon: '', radiusNm: 'x'}), snap);
+test('planes: url asks adsb.lol once for the scanned spot and clamps the radius', () => {
+  assert.equal(planes.url({lat: '51.5074', lon: '-0.1278', radiusNm: '22'}), 'https://api.adsb.lol/v2/lat/51.5074/lon/-0.1278/dist/22');
+  assert.equal(planes.url({lat: '40', lon: '-100', radiusNm: '900'}), 'https://api.adsb.lol/v2/lat/40/lon/-100/dist/50');
+  assert.equal(planes.url({lat: '40', lon: '-100', radiusNm: '0'}), 'https://api.adsb.lol/v2/lat/40/lon/-100/dist/1');
+});
+
+test('planes: no position means no request', () => {
+  assert.throws(() => planes.url({lat: '', lon: '', radiusNm: '22'}), /LOCATE/);
+  assert.throws(() => planes.url({lat: 'nonsense', lon: '1', radiusNm: '22'}), /LOCATE/);
+  assert.equal(planes.once, true);
 });
 
 test('alerts (GDACS): keeps only current non-quake alerts with a position', () => {

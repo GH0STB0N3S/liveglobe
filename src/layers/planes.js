@@ -1,8 +1,8 @@
 // Aircraft within a radius of a center point, from the adsb.lol community feed.
 // Personal, non-commercial use. No API key is needed today; the terms may change.
-import {clamp, toNumber} from '../util.js?v=18';
+import {clamp, toNumber} from '../util.js?v=19';
 
-const SNAPSHOT = 'https://raw.githubusercontent.com/GH0STB0N3S/liveglobe/data/planes.json';
+const API = 'https://api.adsb.lol/v2';
 const FEET_TO_EARTH_RADII = 0.3048 / 6_371_000;
 const KNOT_TO_KM_PER_S = 1.852 / 3600;
 const EARTH_KM = 6371;
@@ -42,20 +42,24 @@ export function trackVector(p, minutes = 5) {
 export const planes = {
   id: 'planes',
   label: 'Aircraft (ADS-B)',
-  every: 60_000, // adsb.lol returns HTTP 429 when polled faster
+  // One request per scan: the phone asks for planes near the user's position once, when they tap LOCATE.
+  // It never polls, so the user's position is sent only on that tap.
+  once: true,
+  every: 0,
   inputs: [
-    {key: 'lat', label: 'lat', min: -90, max: 90, step: 0.1, value: 40},
-    {key: 'lon', label: 'lon', min: -180, max: 180, step: 0.1, value: -100},
-    {key: 'radiusNm', label: 'radius nm', min: 1, max: 250, step: 1, value: 250},
+    {key: 'lat', label: 'lat', min: -90, max: 90, step: 0.0001, value: ''},
+    {key: 'lon', label: 'lon', min: -180, max: 180, step: 0.0001, value: ''},
+    {key: 'radiusNm', label: 'radius nm', min: 1, max: 50, step: 1, value: 22}, // 22 nm is about 25 miles
   ],
 
   url(params) {
-    const lat = clamp(toNumber(params.lat, 40), -90, 90);
-    const lon = clamp(toNumber(params.lon, -100), -180, 180);
-    const radiusNm = clamp(toNumber(params.radiusNm, 250), 1, 250);
-    // The snapshot saved every 5 minutes by .github/workflows/aircraft-feed.yml (centre 37.8,-85.7, 200 nm, covers Kentucky).
-    // The lat, lon and radius inputs do not change it until the workflow changes.
-    return `${SNAPSHOT}`;
+    const lat = Number(params.lat);
+    const lon = Number(params.lon);
+    if (params.lat === '' || params.lon === '' || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+      throw new Error('tap LOCATE to scan overhead');
+    }
+    const radiusNm = clamp(toNumber(params.radiusNm, 22), 1, 50);
+    return `${API}/lat/${clamp(lat, -90, 90)}/lon/${clamp(lon, -180, 180)}/dist/${radiusNm}`;
   },
 
   parse(json) {

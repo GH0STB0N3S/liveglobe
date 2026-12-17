@@ -1,14 +1,14 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector} from './layers/planes.js?v=18';
-import {layers} from './layers/index.js?v=18';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=18';
-import {renderKeys, renderPanel} from './ui.js?v=18';
-import {fetchJSON} from './feed.js?v=18';
-import {createFlat} from './flat.js?v=18';
-import {createRegion} from './region.js?v=18';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=18';
-import {lookupRoute, knownRoute} from './route.js?v=18';
+import {projectPlane, trackVector} from './layers/planes.js?v=19';
+import {layers} from './layers/index.js?v=19';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=19';
+import {renderKeys, renderPanel} from './ui.js?v=19';
+import {fetchJSON} from './feed.js?v=19';
+import {createFlat} from './flat.js?v=19';
+import {createRegion} from './region.js?v=19';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=19';
+import {lookupRoute, knownRoute} from './route.js?v=19';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -90,6 +90,15 @@ function routeText(callsign) {
 function openPlane(d) {
   const i = d.info;
   const key = `plane:${i.hex}`;
+  const summary = `Aircraft: ${i.callsign || i.hex}, type ${i.type || 'unknown'}, reg ${i.registration || 'unknown'}, altitude ${i.altitudeFt} ft, speed ${i.speedKt ?? 'unknown'} kt, heading ${i.track ?? 'unknown'}°, route ${routeText(i.callsign)}. Explain what this flight is and what the numbers mean.`;
+  const copyBtn = tap('Copy details to paste into chat', async () => {
+    try {
+      await navigator.clipboard.writeText(summary);
+      copyBtn.textContent = 'Copied. Paste it into the chat.';
+    } catch {
+      copyBtn.textContent = 'Copy failed. Select the text above instead.';
+    }
+  });
   openSheet('AIRCRAFT', [
     note(i.callsign || '(no callsign)'),
     note(`type ${i.type || '—'}  ·  reg ${i.registration || '—'}`),
@@ -106,6 +115,8 @@ function openPlane(d) {
       ['ICAO', 'a unique code the aircraft’s transponder broadcasts.'],
       ['Route', 'departure and arrival airport codes, when the lookup finds them.'],
     ]),
+    copyBtn,
+    note('Data: adsb.lol (ODbL licence).'),
   ], {key});
   const cs = i.callsign?.trim();
   if (cs && knownRoute(cs) === undefined) {
@@ -182,9 +193,10 @@ locateBtn.addEventListener('click', () => {
       const lng = pos.coords.longitude;
       globe?.zoomTo(lat, lng);
       locateBtn.title = 'Zoomed to you';
-      // Re-centre the aircraft query on the same spot and restart it.
-      panel.setValues('planes', {lat: lat.toFixed(1), lon: lng.toFixed(1)});
-      if (runs.has('planes')) start('planes');
+      // One scan of planes near this spot. The position is used for this request only.
+      panel.setValues('planes', {lat: lat.toFixed(4), lon: lng.toFixed(4)});
+      document.getElementById('on-planes').checked = true;
+      setLayerOn('planes', true);
     },
     () => {
       locateBtn.title = 'Location denied or unavailable';
@@ -454,7 +466,7 @@ function start(id) {
     }
   };
 
-  run.timer = setInterval(tick, layer.every);
+  if (!layer.once) run.timer = setInterval(tick, layer.every);
   tick();
 }
 
