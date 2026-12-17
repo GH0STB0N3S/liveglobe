@@ -1,6 +1,6 @@
 // Aircraft within a radius of a center point, from the adsb.lol community feed.
 // Personal, non-commercial use. No API key is needed today; the terms may change.
-import {clamp, toNumber} from '../util.js?v=11';
+import {clamp, toNumber} from '../util.js?v=13';
 
 const SNAPSHOT = 'https://raw.githubusercontent.com/GH0STB0N3S/liveglobe/data/planes.json';
 const FEET_TO_EARTH_RADII = 0.3048 / 6_371_000;
@@ -23,6 +23,20 @@ export function projectPlane(p, now = Date.now()) {
   const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(brg));
   const lon2 = lon1 + Math.atan2(Math.sin(brg) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
   return {...p, lat: lat2 / RAD, lng: ((lon2 / RAD + 540) % 360) - 180};
+}
+
+// Where a plane will be after `minutes` on its current track and speed.
+// Used for the short track line drawn from each aircraft.
+export function trackVector(p, minutes = 5) {
+  const kt = p.info?.speedKt;
+  if (!Number.isFinite(kt) || kt <= 0 || !Number.isFinite(p.track)) return null;
+  const d = (kt * KNOT_TO_KM_PER_S * minutes * 60) / EARTH_KM;
+  const brg = p.track * RAD;
+  const lat1 = p.lat * RAD;
+  const lon1 = p.lng * RAD;
+  const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(brg));
+  const lon2 = lon1 + Math.atan2(Math.sin(brg) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
+  return {startLat: p.lat, startLng: p.lng, endLat: lat2 / RAD, endLng: ((lon2 / RAD + 540) % 360) - 180};
 }
 
 export const planes = {

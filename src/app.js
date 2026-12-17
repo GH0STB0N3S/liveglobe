@@ -1,14 +1,14 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane} from './layers/planes.js?v=11';
-import {layers} from './layers/index.js?v=11';
-import {createGlobe} from './globe.js?v=11';
-import {renderKeys, renderPanel} from './ui.js?v=11';
-import {fetchJSON} from './feed.js?v=11';
-import {createFlat} from './flat.js?v=11';
-import {createRegion} from './region.js?v=11';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=11';
-import {lookupRoute, knownRoute} from './route.js?v=11';
+import {projectPlane, trackVector} from './layers/planes.js?v=13';
+import {layers} from './layers/index.js?v=13';
+import {createGlobe} from './globe.js?v=13';
+import {renderKeys, renderPanel} from './ui.js?v=13';
+import {fetchJSON} from './feed.js?v=13';
+import {createFlat} from './flat.js?v=13';
+import {createRegion} from './region.js?v=13';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=13';
+import {lookupRoute, knownRoute} from './route.js?v=13';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -127,7 +127,16 @@ function openLayerList(id) {
 const weatherEl = document.getElementById('weather');
 const region = createRegion(weatherEl);
 
-const globe = tryInit('globe', () => createGlobe(document.getElementById('globe'), {onPlaneClick: openPlane}));
+// Any map point: aircraft open the aircraft popup, everything else shows its label.
+function openPoint(p) {
+  if (p.kind === 'plane' && p.info) return openPlane(p);
+  openSheet((p.kind || 'POINT').toUpperCase(), [
+    note(p.label || '(no label)'),
+    note(`lat ${Number(p.lat).toFixed(2)}  ·  lon ${Number(p.lng).toFixed(2)}`),
+  ]);
+}
+
+const globe = tryInit('globe', () => createGlobe(document.getElementById('globe'), {onPlaneClick: openPlane, onPointClick: openPoint}));
 
 const keyBox = renderKeys(document.getElementById('keys'), KEY_DEFS, (keyId, value) => {
   const ok = setKey(keyId, value);
@@ -184,6 +193,7 @@ let flatMode = false;
 const flat = tryInit('zoom view', () => createFlat(flatEl, {
   onExit: () => leaveFlat(),
   onProblem: problem,
+  onPointClick: openPoint,
   onMove: (lat, lng, zoom) => region.update(lat, lng, zoom >= 6 ? 1 : 0),
 }));
 
@@ -319,7 +329,8 @@ function publish() {
   const hasPlanes = points.some((p) => p.kind === 'plane');
   if (hasPlanes && !moveTimer) moveTimer = setInterval(() => drawAll(), 1000);
   if (!hasPlanes && moveTimer) { clearInterval(moveTimer); moveTimer = null; }
-  const arcs = routeArcs(results.get('planes')?.points ?? []);
+  const planePts = results.get('planes')?.points ?? [];
+  const arcs = [...routeArcs(planePts), ...planePts.map((p) => trackVector(p)).filter(Boolean)];
   globe?.setArcs(arcs);
   flat?.setArcs(arcs);
   updateChips();

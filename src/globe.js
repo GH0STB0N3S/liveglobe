@@ -1,5 +1,5 @@
 // Wraps globe.gl. Only this module touches the library's global.
-import {escapeHtml} from './util.js?v=11';
+import {escapeHtml} from './util.js?v=13';
 
 // A small arrow that points along the aircraft's heading. Built with DOM calls only.
 function planeIcon(d, onPlaneClick) {
@@ -23,7 +23,7 @@ function planeIcon(d, onPlaneClick) {
   return wrap;
 }
 
-export function createGlobe(container, {onPlaneClick = () => {}} = {}) {
+export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = () => {}} = {}) {
   // globe.gl is loaded by a script tag in index.html and exposes one global.
   const GlobeFactory = window.Globe;
   if (typeof GlobeFactory !== 'function') {
@@ -51,7 +51,8 @@ export function createGlobe(container, {onPlaneClick = () => {}} = {}) {
     .htmlLat('lat')
     .htmlLng('lng')
     .htmlAltitude('alt')
-    .htmlElement((d) => planeIcon(d, onPlaneClick));
+    .htmlElement((d) => planeIcon(d, onPlaneClick))
+    .onPointClick((p) => onPointClick(p));
 
   // Dashed flight arcs from origin to destination, in the mockup's yellow.
   world

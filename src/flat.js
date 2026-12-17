@@ -1,8 +1,8 @@
 // Flat map shown when the globe is zoomed in. Satellite imagery (EOX Sentinel-2 cloudless)
 // with RainViewer radar on top. Layer points and alert shapes are drawn on it too.
 // Leaflet is loaded by a script tag in index.html.
-import {fetchJSON} from './feed.js?v=11';
-import {greatCircle} from './route.js?v=11';
+import {fetchJSON} from './feed.js?v=13';
+import {greatCircle} from './route.js?v=13';
 
 const EOX_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg';
 const EOX_ATTRIBUTION = 'Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)';
@@ -11,7 +11,7 @@ const RADAR_ATTRIBUTION = 'Radar: RainViewer.com (personal and educational use)'
 const MIN_ZOOM = 2;
 const RADAR_REFRESH = 5 * 60_000;
 
-export function createFlat(container, {onExit, onProblem = () => {}, onMove = () => {}}) {
+export function createFlat(container, {onExit, onProblem = () => {}, onMove = () => {}, onPointClick = () => {}}) {
   const L = window.L;
   if (!L) throw new Error('Leaflet did not load');
 
@@ -42,7 +42,8 @@ export function createFlat(container, {onExit, onProblem = () => {}, onMove = ()
       if (!frame || !json.host) return;
       const url = `${json.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`;
       if (radar) map.removeLayer(radar);
-      radar = L.tileLayer(url, {maxZoom: 12, opacity: 0.6, attribution: RADAR_ATTRIBUTION}).addTo(map);
+      // RainViewer's free tiles stop at zoom 7; Leaflet stretches them for closer zoom.
+      radar = L.tileLayer(url, {maxZoom: 12, maxNativeZoom: 7, opacity: 0.6, attribution: RADAR_ATTRIBUTION}).addTo(map);
     } catch (err) {
       onProblem(`radar: ${err.message}`);
     }
@@ -90,9 +91,11 @@ export function createFlat(container, {onExit, onProblem = () => {}, onMove = ()
     setData(points, polygons) {
       pointLayer.clearLayers();
       for (const p of points) {
+        const plane = p.kind === 'plane';
+        const colour = plane ? '#ffe066' : '#ffffff';
         L.circleMarker([p.lat, p.lng], {
-          radius: 4, color: '#ffffff', weight: 1, fillColor: '#ffffff', fillOpacity: 0.85,
-        }).addTo(pointLayer);
+          radius: plane ? 5 : 4, color: colour, weight: 1, fillColor: colour, fillOpacity: 0.9,
+        }).on('click', () => onPointClick(p)).addTo(pointLayer);
       }
       shapeLayer.clearLayers();
       for (const f of polygons) {
