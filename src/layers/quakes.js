@@ -1,5 +1,5 @@
 // Earthquakes from the past hour, worldwide. EMSC catalogue, CC BY 4.0 (attribution: EMSC).
-import {toNumber} from '../util.js?v=45';
+import {toNumber} from '../util.js?v=46';
 
 export const quakes = {
   id: 'quakes',

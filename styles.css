@@ -494,8 +494,8 @@ button.row { cursor: pointer; }
 .wx-back { position: fixed; top: calc(56px + env(safe-area-inset-top)); left: 14px; z-index: 7; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; padding: 8px 12px; color: #f3e9d2; background: rgba(0,0,0,0.6); border: 1px solid var(--mon); cursor: pointer; }
 
 /* MENU: bottom pill; its options open as a vertical list above the bottom bar. */
-.menu-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: 58px; z-index: 8; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 9px 22px; border-radius: 40px; color: #f3e9d2; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(243, 233, 210, 0.6); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); cursor: pointer; }
-#stash.open { display: flex; flex-direction: column; gap: 10px; position: fixed; left: 12px; right: 12px; bottom: 104px; max-height: 58vh; overflow-y: auto; z-index: 9; padding: 10px; box-sizing: border-box; background: rgba(0, 0, 0, 0.82); border: 1px solid var(--mon); }
+.menu-pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 8; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 9px 22px; border-radius: 40px; color: #f3e9d2; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(243, 233, 210, 0.6); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); cursor: pointer; }
+#stash.open { display: flex; flex-direction: column; gap: 10px; position: fixed; left: 12px; right: 12px; bottom: 56px; max-height: 58vh; overflow-y: auto; z-index: 9; padding: 10px; box-sizing: border-box; background: rgba(0, 0, 0, 0.82); border: 1px solid var(--mon); }
 #stash.open #panel, #stash.open #keys { position: static !important; width: auto !important; max-height: none !important; margin: 0 !important; box-shadow: none !important; background: none !important; border: 0 !important; }
 
 /* Black and white: the whole page, globe and maps included, is drawn in greys. */
