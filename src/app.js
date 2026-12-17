@@ -1,13 +1,14 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {layers} from './layers/index.js?v=9';
-import {createGlobe} from './globe.js?v=9';
-import {renderKeys, renderPanel} from './ui.js?v=9';
-import {fetchJSON} from './feed.js?v=9';
-import {createFlat} from './flat.js?v=9';
-import {createRegion} from './region.js?v=9';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=9';
-import {lookupRoute, knownRoute} from './route.js?v=9';
+import {projectPlane} from './layers/planes.js?v=10';
+import {layers} from './layers/index.js?v=10';
+import {createGlobe} from './globe.js?v=10';
+import {renderKeys, renderPanel} from './ui.js?v=10';
+import {fetchJSON} from './feed.js?v=10';
+import {createFlat} from './flat.js?v=10';
+import {createRegion} from './region.js?v=10';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=10';
+import {lookupRoute, knownRoute} from './route.js?v=10';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -294,6 +295,17 @@ document.getElementById('menu-btn').addEventListener('click', () => {
 });
 
 // ---- Merging results ----
+let lastPoints = [];
+let lastPolygons = [];
+let moveTimer = null;
+
+// Draws the merged layers. Planes are moved along their track between polls.
+function drawAll(now = Date.now()) {
+  const points = lastPoints.map((p) => (p.kind === 'plane' ? projectPlane(p, now) : p));
+  globe?.setData(points, lastPolygons);
+  flat?.setData(points, lastPolygons);
+}
+
 function publish() {
   const points = [];
   const polygons = [];
@@ -301,8 +313,12 @@ function publish() {
     points.push(...result.points);
     polygons.push(...result.polygons);
   }
-  globe?.setData(points, polygons);
-  flat?.setData(points, polygons);
+  lastPoints = points;
+  lastPolygons = polygons;
+  drawAll();
+  const hasPlanes = points.some((p) => p.kind === 'plane');
+  if (hasPlanes && !moveTimer) moveTimer = setInterval(() => drawAll(), 1000);
+  if (!hasPlanes && moveTimer) { clearInterval(moveTimer); moveTimer = null; }
   const arcs = routeArcs(results.get('planes')?.points ?? []);
   globe?.setArcs(arcs);
   flat?.setArcs(arcs);

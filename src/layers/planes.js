@@ -1,9 +1,29 @@
 // Aircraft within a radius of a center point, from the adsb.lol community feed.
 // Personal, non-commercial use. No API key is needed today; the terms may change.
-import {clamp, toNumber} from '../util.js?v=9';
+import {clamp, toNumber} from '../util.js?v=10';
 
 const PROXY = 'https://liveglobe-proxy.dillon-hildebrant.workers.dev';
 const FEET_TO_EARTH_RADII = 0.3048 / 6_371_000;
+const KNOT_TO_KM_PER_S = 1.852 / 3600;
+const EARTH_KM = 6371;
+const MAX_DEAD_RECKON_MS = 120_000; // stop guessing once the last fix is this old
+const RAD = Math.PI / 180;
+
+// Moves a plane along its last reported track and ground speed, from its last fix.
+// Only a guess between polls: the next poll replaces it with the real position.
+export function projectPlane(p, now = Date.now()) {
+  const kt = p.info?.speedKt;
+  if (!Number.isFinite(kt) || kt <= 0 || !Number.isFinite(p.track)) return p;
+  const age = Math.min(now - p.fixAt, MAX_DEAD_RECKON_MS) / 1000;
+  if (age <= 0) return p;
+  const d = (kt * KNOT_TO_KM_PER_S * age) / EARTH_KM; // angular distance
+  const brg = p.track * RAD;
+  const lat1 = p.lat * RAD;
+  const lon1 = p.lng * RAD;
+  const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(brg));
+  const lon2 = lon1 + Math.atan2(Math.sin(brg) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
+  return {...p, lat: lat2 / RAD, lng: ((lon2 / RAD + 540) % 360) - 180};
+}
 
 export const planes = {
   id: 'planes',
@@ -36,6 +56,7 @@ export const planes = {
         r: 0.12,
         color: '#bdbdbd',
         kind: 'plane',
+        fixAt: Date.now(),
         track: typeof ac.track === 'number' ? ac.track : 0,
         info: {
           callsign: ac.flight?.trim() || '',
