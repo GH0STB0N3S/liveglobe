@@ -7,6 +7,9 @@ import {fetchJSON} from './feed.js';
 import {createFlat} from './flat.js';
 import {KEY_DEFS, getKey, setKey} from './keys.js';
 
+// TEMP diagnostic: shows that this file ran.
+{ const b = document.getElementById('errbox'); if (b) { b.hidden = false; b.textContent += 'app.js started\n'; } }
+
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons, summary?}
 const runs = new Map(); // layer id -> {controller, timer, busy}
