@@ -53,7 +53,7 @@ export const planes = {
     const lat = clamp(toNumber(params.lat, 40), -90, 90);
     const lon = clamp(toNumber(params.lon, -100), -180, 180);
     const radiusNm = clamp(toNumber(params.radiusNm, 250), 1, 250);
-    // The snapshot saved every 5 minutes by .github/workflows/aircraft-feed.yml (centre 40,-100, 250 nm).
+    // The snapshot saved every 5 minutes by .github/workflows/aircraft-feed.yml (centre 37.8,-85.7, 200 nm, covers Kentucky).
     // The lat, lon and radius inputs do not change it until the workflow changes.
     return `${SNAPSHOT}`;
   },

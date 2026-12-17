@@ -1,6 +1,6 @@
 name: aircraft-feed
 
-# Saves a snapshot of aircraft near the default map centre to the `data` branch.
+# Saves a snapshot of aircraft over Kentucky (centre 37.8, -85.7, 200 nm) to the `data` branch.
 # The app reads planes.json from there, so no Cloudflare worker is needed.
 on:
   schedule:
@@ -25,7 +25,7 @@ jobs:
       - name: Download the aircraft snapshot
         run: |
           curl -fsS --max-time 60 -A "liveglobe-feed" \
-            "https://opendata.adsb.fi/api/v2/lat/40/lon/-100/dist/250" -o planes.json.new
+            "https://opendata.adsb.fi/api/v2/lat/37.8/lon/-85.7/dist/200" -o planes.json.new
           mv planes.json.new planes.json
 
       - name: Commit if changed
