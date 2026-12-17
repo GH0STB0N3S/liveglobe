@@ -21,8 +21,8 @@ export function createGlobe(container) {
     .pointColor('color')
     .pointLabel((d) => escapeHtml(d.label))
     .polygonAltitude(0.005)
-    .polygonCapColor(() => 'rgba(255,70,70,0.35)')
-    .polygonSideColor(() => 'rgba(255,70,70,0.15)')
+    .polygonCapColor(() => 'rgba(255,70,70,0.12)')
+    .polygonSideColor(() => 'rgba(255,70,70,0.05)')
     .polygonStrokeColor(() => '#ff5555')
     .polygonLabel((d) => escapeHtml(d.label));
 
@@ -31,6 +31,10 @@ export function createGlobe(container) {
   controls.autoRotateSpeed = 0.4;
 
   return {
+    zoomTo(lat, lng) {
+      controls.autoRotate = false;
+      world.pointOfView({lat, lng, altitude: 0.6}, 1200);
+    },
     setData(points, polygons) {
       world.pointsData(points);
       world.polygonsData(polygons);

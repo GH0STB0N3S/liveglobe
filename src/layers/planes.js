@@ -8,7 +8,7 @@ const FEET_TO_EARTH_RADII = 0.3048 / 6_371_000;
 export const planes = {
   id: 'planes',
   label: 'Aircraft (ADS-B)',
-  every: 10_000,
+  every: 30_000, // adsb.lol returns HTTP 429 when polled faster
   inputs: [
     {key: 'lat', label: 'lat', min: -90, max: 90, step: 0.1, value: 40},
     {key: 'lon', label: 'lon', min: -180, max: 180, step: 0.1, value: -100},

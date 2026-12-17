@@ -110,6 +110,12 @@ export function renderPanel(root, layers, handlers) {
       for (const [key, field] of rows.get(id).fields) out[key] = field.value;
       return out;
     },
+    setValues(id, values) {
+      const row = rows.get(id);
+      for (const [key, value] of Object.entries(values)) {
+        if (row.fields.has(key)) row.fields.get(key).value = String(value);
+      }
+    },
     setStatus(id, text, bad = false) {
       const {status} = rows.get(id);
       status.textContent = text;

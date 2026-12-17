@@ -23,6 +23,30 @@ const keyBox = renderKeys(document.getElementById('keys'), KEY_DEFS, (keyId, val
 });
 for (const def of KEY_DEFS) keyBox.showSaved(def.id, getKey(def.id) !== '');
 
+const locateBtn = document.getElementById('locate');
+locateBtn.addEventListener('click', () => {
+  if (!navigator.geolocation) {
+    locateBtn.title = 'Location not available in this browser';
+    return;
+  }
+  locateBtn.title = 'Finding you…';
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      globe.zoomTo(lat, lng);
+      locateBtn.title = 'Zoomed to you';
+      // Re-centre the aircraft query on the same spot and restart it.
+      panel.setValues('planes', {lat: lat.toFixed(1), lon: lng.toFixed(1)});
+      if (runs.has('planes')) start('planes');
+    },
+    () => {
+      locateBtn.title = 'Location denied or unavailable';
+    },
+    {enableHighAccuracy: false, timeout: 15000, maximumAge: 600000},
+  );
+});
+
 const panel = renderPanel(document.getElementById('panel'), layers, {
   onToggle(id, on) {
     if (on) {
