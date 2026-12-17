@@ -1,13 +1,14 @@
 // Plane radar box on the weather page: aircraft within about 25 miles of the user.
 // One lookup when location is allowed; the refresh icon asks again. Between lookups each dot moves
 // along its last track and speed, redrawn once a second. Tap a dot for its details.
-import {fetchJSON} from './feed.js?v=50';
-import {radarPoint, hitPlane, infoLines, REFRESH_MIN_S} from './radar-math.js?v=50';
-import {projectPlane} from './layers/planes.js?v=50';
+import {fetchJSON} from './feed.js?v=51';
+import {radarPoint, hitPlane, infoLines, REFRESH_MIN_S} from './radar-math.js?v=51';
+import {projectPlane} from './layers/planes.js?v=51';
 
 const RADIUS_NM = 22; // about 25 miles
 const RADIUS_KM = RADIUS_NM * 1.852;
-const API = 'https://api.adsb.lol/v2';
+// Your Cloudflare Worker (proxy/worker.js). It forwards the lookup and adds the browser access headers.
+const WORKER = 'https://liveglobe-proxy.dillon-hildebrant.workers.dev';
 const TICK_MS = 1000;
 
 export function createPlaneRadar(host) {
@@ -147,7 +148,7 @@ export function createPlaneRadar(host) {
     status.textContent = 'loading planes…';
     try {
       // Rounded to about 100 m, same as the place lookup. The position is sent for this request only.
-      const url = `${API}/lat/${centre.lat.toFixed(3)}/lon/${centre.lng.toFixed(3)}/dist/${RADIUS_NM}`;
+      const url = `${WORKER}/v2/point/${centre.lat.toFixed(3)}/${centre.lng.toFixed(3)}/${RADIUS_NM}`;
       const json = await fetchJSON(url);
       const fixAt = Date.now();
       planes = (json.aircraft ?? json.ac ?? [])
