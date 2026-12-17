@@ -4,6 +4,7 @@ import {layers} from './layers/index.js';
 import {createGlobe} from './globe.js';
 import {renderKeys, renderPanel} from './ui.js';
 import {fetchJSON} from './feed.js';
+import {createFlat} from './flat.js';
 import {KEY_DEFS, getKey, setKey} from './keys.js';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
@@ -63,6 +64,42 @@ const panel = renderPanel(document.getElementById('panel'), layers, {
   },
 });
 
+const flatEl = document.getElementById('flat');
+let flatMode = false;
+const flat = createFlat(flatEl, {onExit: () => leaveFlat()});
+
+// Zoom from globe altitude to a Leaflet zoom level (about 3 to 9).
+function zoomFor(altitude) {
+  return Math.max(3, Math.min(9, Math.round(2 + Math.log2(0.9 / altitude) * 1.6)));
+}
+
+// Brief TV-style glitch when the view switches between globe and flat map.
+function glitch(el) {
+  el.classList.remove('glitch');
+  void el.offsetWidth;
+  el.classList.add('glitch');
+  setTimeout(() => el.classList.remove('glitch'), 450);
+}
+
+function enterFlat(pov) {
+  flatMode = true;
+  flat.show(pov.lat, pov.lng, zoomFor(pov.altitude));
+  glitch(flatEl);
+}
+
+function leaveFlat() {
+  if (!flatMode) return;
+  flatMode = false;
+  const c = flat.center();
+  flat.hide();
+  globe.zoomTo(c.lat, c.lng, 2.2, 0);
+  glitch(document.getElementById('globe'));
+}
+
+globe.onChange((pov) => {
+  if (!flatMode && pov.altitude < 0.5) enterFlat(pov);
+});
+
 function publish() {
   const points = [];
   const polygons = [];
@@ -71,6 +108,7 @@ function publish() {
     polygons.push(...result.polygons);
   }
   globe.setData(points, polygons);
+  flat.setData(points, polygons);
 }
 
 function start(id) {

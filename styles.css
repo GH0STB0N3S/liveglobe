@@ -272,3 +272,71 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .scan { display: none; }
 }
+
+/* Zoomed-in NASA view and the glitch that plays when switching views. */
+#flat {
+  position: fixed;
+  inset: 0;
+  display: none;
+  background: #000;
+  z-index: 0;
+}
+
+#globe.glitch,
+#flat.glitch {
+  animation: glitch 420ms steps(1, end);
+}
+
+@keyframes glitch {
+  0% { transform: translate(-3px, 1px) skewX(4deg); filter: contrast(1.4); }
+  25% { transform: translate(3px, -1px) skewX(-3deg); opacity: 0.7; }
+  50% { transform: translate(-1px, 0); filter: brightness(1.6); }
+  75% { transform: translate(1px, 1px); opacity: 0.8; }
+  100% { transform: none; opacity: 1; filter: none; }
+}
+
+/* Monochrome TV look: display type on headings, grid lines behind panels. */
+:root {
+  --head: "Orbitron", "Eurostile", sans-serif;
+  --ui: "Exo 2", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Cascadia Code", "Fira Code", "Courier New", monospace;
+}
+
+body {
+  font-family: var(--ui);
+}
+
+#panel,
+#keys {
+  background-color: rgba(7, 7, 11, 0.86);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+#panel h1,
+#keys h2 {
+  font-family: var(--head);
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: 2px;
+}
+
+.status {
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+input[type="checkbox"] {
+  accent-color: #ffffff;
+}
+
+.satellite,
+.back,
+.locate,
+.keyrow button {
+  font-family: var(--head);
+  font-weight: 500;
+  letter-spacing: 1px;
+}

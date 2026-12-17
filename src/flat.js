@@ -1,0 +1,66 @@
+// Flat NASA imagery (GIBS, via Leaflet) shown when the globe is zoomed in.
+// Layer points and alert shapes are drawn on it too. Leaflet is loaded by a
+// script tag in index.html.
+
+const GIBS_TILES =
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/' +
+  'MODIS_Terra_CorrectedReflectance_TrueColor/default/default/' +
+  'GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg';
+
+const MIN_ZOOM = 2;
+
+export function createFlat(container, {onExit}) {
+  const L = window.L;
+  if (!L) throw new Error('Leaflet did not load');
+
+  const map = L.map(container, {
+    zoomControl: false,
+    attributionControl: false,
+    minZoom: MIN_ZOOM,
+    maxZoom: 9,
+    worldCopyJump: true,
+  });
+  L.tileLayer(GIBS_TILES, {maxZoom: 9}).addTo(map);
+  const pointLayer = L.layerGroup().addTo(map);
+  const shapeLayer = L.layerGroup().addTo(map);
+
+  let active = false;
+  map.on('zoomend', () => {
+    if (active && map.getZoom() <= MIN_ZOOM) onExit();
+  });
+
+  return {
+    show(lat, lng, zoom) {
+      active = true;
+      container.style.display = 'block';
+      map.invalidateSize();
+      map.setView([lat, lng], zoom, {animate: false});
+    },
+    hide() {
+      active = false;
+      container.style.display = 'none';
+    },
+    center() {
+      const c = map.getCenter();
+      return {lat: c.lat, lng: c.lng};
+    },
+    setData(points, polygons) {
+      pointLayer.clearLayers();
+      for (const p of points) {
+        L.circleMarker([p.lat, p.lng], {
+          radius: 4,
+          color: '#ffffff',
+          weight: 1,
+          fillColor: '#ffffff',
+          fillOpacity: 0.85,
+        }).addTo(pointLayer);
+      }
+      shapeLayer.clearLayers();
+      for (const f of polygons) {
+        L.geoJSON(f, {
+          style: {color: '#d0d0d0', weight: 1, fillColor: '#ffffff', fillOpacity: 0.08},
+        }).addTo(shapeLayer);
+      }
+    },
+  };
+}

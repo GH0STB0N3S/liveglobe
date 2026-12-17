@@ -29,8 +29,11 @@ export function createGlobe(container) {
   controls.autoRotate = false;
 
   return {
-    zoomTo(lat, lng) {
-      world.pointOfView({lat, lng, altitude: 0.6}, 1200);
+    zoomTo(lat, lng, altitude = 0.6, ms = 1200) {
+      world.pointOfView({lat, lng, altitude}, ms);
+    },
+    onChange(cb) {
+      controls.addEventListener('change', () => cb(world.pointOfView()));
     },
     setData(points, polygons) {
       world.pointsData(points);
