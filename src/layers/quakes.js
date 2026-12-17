@@ -22,7 +22,7 @@ export const quakes = {
         lng,
         alt: 0.01,
         r: Math.max(0.15, mag * 0.2),
-        color: '#ffd21f',
+        color: '#ffffff',
         label: `M${mag} ${feature.properties?.place ?? ''}`.trim(),
       });
     }

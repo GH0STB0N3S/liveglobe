@@ -11,7 +11,24 @@ function el(tag, className, text) {
 // One password field per API key, shared by every layer that needs it.
 // Returns a function that reports whether a key is saved.
 export function renderKeys(root, defs, onSave) {
-  root.replaceChildren(el('h2', null, 'API keys'));
+  const heading = el('h2', null, 'API keys ▸');
+  heading.tabIndex = 0;
+  heading.setAttribute('role', 'button');
+  heading.setAttribute('aria-expanded', 'false');
+  const toggle = () => {
+    const collapsed = root.classList.toggle('collapsed');
+    heading.textContent = collapsed ? 'API keys ▸' : 'API keys ▾';
+    heading.setAttribute('aria-expanded', String(!collapsed));
+  };
+  heading.addEventListener('click', toggle);
+  heading.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggle();
+    }
+  });
+  root.replaceChildren(heading);
+  root.classList.add('collapsed');
   const rows = new Map();
 
   for (const def of defs) {

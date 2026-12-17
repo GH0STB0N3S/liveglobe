@@ -34,7 +34,7 @@ export const planes = {
         // Scaled up so aircraft read as points at globe scale.
         alt: Math.max(0.002, feet * FEET_TO_EARTH_RADII * 3),
         r: 0.12,
-        color: '#7fe3ff',
+        color: '#bdbdbd',
         label: `${ac.flight?.trim() || ac.hex || '?'} ${feet} ft`,
       });
     }
