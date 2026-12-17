@@ -595,3 +595,7 @@ button.row { cursor: pointer; }
 .wx-story-full { flex: 1 1 auto; overflow-y: auto; margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .wx-story-full-head { font-size: 18px; line-height: 1.35; }
 .wx-story-link { color: var(--mon); font-size: 13px; text-decoration: underline; }
+
+/* Location block gets the same frosted glass as the tiles (v40) */
+.wx-head { padding: 14px 12px 16px; margin-bottom: 12px; background: rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid var(--mon-line);
+  background-image: linear-gradient(rgba(155,255,184,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(155,255,184,0.07) 1px, transparent 1px); background-size: 8px 8px; }
