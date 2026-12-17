@@ -1,14 +1,15 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting} from './layers/planes.js?v=20';
-import {layers} from './layers/index.js?v=20';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=20';
-import {renderKeys, renderPanel} from './ui.js?v=20';
-import {fetchJSON} from './feed.js?v=20';
-import {createFlat} from './flat.js?v=20';
-import {createRegion} from './region.js?v=20';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=20';
-import {lookupRoute, knownRoute} from './route.js?v=20';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=21';
+import {crossesKentucky} from './kentucky.js?v=21';
+import {layers} from './layers/index.js?v=21';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=21';
+import {renderKeys, renderPanel} from './ui.js?v=21';
+import {fetchJSON} from './feed.js?v=21';
+import {createFlat} from './flat.js?v=21';
+import {createRegion} from './region.js?v=21';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=21';
+import {lookupRoute, knownRoute} from './route.js?v=21';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -275,11 +276,11 @@ function leaveFlat() {
 
 globe?.onChange((pov) => {
   setLabelsForAltitude(document.getElementById('globe'), pov.altitude);
-  // Far out: only the interesting planes. Zoomed in: every plane in the scan.
-  const far = pov.altitude >= 0.8;
-  if (far !== zoomFar) {
-    zoomFar = far;
-    shownPlanes = zoomFar ? pickInteresting(lastPlanes, 10) : lastPlanes;
+  // Zoom band decides which planes show (see bandOf and filterBand).
+  const band = bandOf(pov.altitude);
+  if (band !== zoomBand) {
+    zoomBand = band;
+    shownPlanes = filterBand(zoomBand);
     drawAll();
   }
   if (!flatMode && pov.altitude < 0.5) enterFlat(pov);
@@ -392,8 +393,26 @@ let lastPoints = [];
 let lastPolygons = [];
 let lastOthers = []; // non-plane points, always shown
 let lastPlanes = []; // every plane in the latest scan
-let shownPlanes = []; // what is drawn now: the top list from far away, all planes when zoomed in
-let zoomFar = true; // true while the globe is zoomed out to a world view
+let shownPlanes = []; // what is drawn now, for the current zoom band
+let zoomBand = 'far'; // far, high, mid or low: set by how close the globe is
+
+// Zoom bands: far = top 10; high = planes above 30,000 ft; mid and low = planes in that height zone that fly over Kentucky.
+function bandOf(altitude) {
+  if (altitude >= 0.8) return 'far';
+  if (altitude >= 0.5) return 'high';
+  if (altitude >= 0.25) return 'mid';
+  return 'low';
+}
+
+const ZONE_OF_BAND = {high: 'high', mid: 'mid', low: 'low'};
+function filterBand(band) {
+  if (band === 'far') return pickInteresting(lastPlanes, 10);
+  return lastPlanes.filter((p) => {
+    const feet = p.info?.altitudeFt ?? 0;
+    if (feet <= 0 || zoneOf(feet) !== ZONE_OF_BAND[band]) return false;
+    return band === 'high' || crossesKentucky(p, knownRoute(p.info.callsign));
+  });
+}
 let moveTimer = null;
 
 // Draws the merged layers. Planes are moved along their track between polls.
@@ -424,7 +443,7 @@ function publish() {
   lastPolygons = polygons;
   lastOthers = points.filter((p) => p.kind !== 'plane');
   lastPlanes = points.filter((p) => p.kind === 'plane');
-  shownPlanes = zoomFar ? pickInteresting(lastPlanes, 10) : lastPlanes;
+  shownPlanes = filterBand(zoomBand);
   drawAll();
   const hasPlanes = points.some((p) => p.kind === 'plane');
   if (hasPlanes && !moveTimer) moveTimer = setInterval(() => drawAll(), 1000);

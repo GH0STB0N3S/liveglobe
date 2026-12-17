@@ -121,3 +121,13 @@ test('pickInteresting: at most 10, no ground traffic, spread across height zones
   const zones = new Set(out.map((p) => (p.info.altitudeFt >= 30000 ? 'high' : p.info.altitudeFt >= 10000 ? 'mid' : 'low')));
   assert.equal(zones.size, 3);
 });
+
+test('crossesKentucky: inside the box, a known route over the state, and a heading that reaches it', async () => {
+  const {crossesKentucky} = await import('../src/kentucky.js');
+  const plane = (lat, lng, track, kt) => ({lat, lng, track, info: {speedKt: kt}});
+  assert.equal(crossesKentucky(plane(38, -85, 0, 0), null), true); // already over the state
+  assert.equal(crossesKentucky(plane(45, -120, 90, 400), null), false); // far west, flying east
+  assert.equal(crossesKentucky(plane(44, -85, 180, 450), null), true); // heading south into the state within the hour
+  const route = {origin: {lat: 42, lng: -90}, destination: {lat: 34, lng: -80}};
+  assert.equal(crossesKentucky(plane(42, -90, 0, 0), route), true); // known route crosses Kentucky
+});
