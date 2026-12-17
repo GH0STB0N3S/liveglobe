@@ -1,10 +1,12 @@
 // Cloudflare Worker: forwards aircraft requests to adsb.lol and adds CORS headers,
 // so the browser can read them. Only the point query is allowed (no open proxy).
+// Answers are cached at Cloudflare's edge for 20 s, so many phones share one upstream call.
 const UPSTREAM = 'https://api.adsb.lol';
 const POINT = /^\/v2\/point\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(\d{1,3})$/;
+const TTL_SECONDS = 20;
 
 export default {
-  async fetch(request) {
+  async fetch(request, env, ctx) {
     const cors = {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
@@ -23,12 +25,27 @@ export default {
       return new Response('out of range', {status: 400, headers: cors});
     }
 
+    const cache = globalThis.caches?.default;
+    const key = new Request(`https://cache.local/v2/point/${lat}/${lon}/${radius}`);
+    if (cache) {
+      const hit = await cache.match(key);
+      if (hit) {
+        const headers = new Headers(hit.headers);
+        for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+        return new Response(hit.body, {status: hit.status, headers});
+      }
+    }
+
     const upstream = await fetch(`${UPSTREAM}/v2/point/${lat}/${lon}/${radius}`, {
       headers: {'User-Agent': 'liveglobe-proxy'},
     });
     const headers = new Headers(cors);
     headers.set('Content-Type', upstream.headers.get('Content-Type') || 'application/json');
-    headers.set('Cache-Control', 'no-store');
-    return new Response(upstream.body, {status: upstream.status, headers});
+    headers.set('Cache-Control', `public, max-age=${TTL_SECONDS}`);
+    const body = await upstream.text();
+    const response = new Response(body, {status: upstream.status, headers});
+    // Only cache successful answers, so a 429 is not stored for 20 s.
+    if (cache && upstream.ok) ctx?.waitUntil(cache.put(key, response.clone()));
+    return response;
   },
 };
