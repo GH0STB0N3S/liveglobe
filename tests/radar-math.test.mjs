@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {radarPoint} from '../src/radar-math.js';
+import {radarPoint, hitPlane, infoLines, REFRESH_MIN_S} from '../src/radar-math.js';
 
 const home = {lat: 36.6, lng: -88.3};
 
@@ -18,4 +18,19 @@ test('north is up on the box and east is right', () => {
 
 test('aircraft beyond the radius are left out', () => {
   assert.equal(radarPoint(37.6, -88.3, home, 40), null);
+});
+
+test('a tap picks the nearest dot within reach, and nothing further away', () => {
+  const planes = [{info: {hex: 'a'}, dot: {x: 50, y: 50}}, {info: {hex: 'b'}, dot: {x: 56, y: 50}}, {info: {hex: 'c'}, dot: null}];
+  assert.equal(hitPlane(planes, 54, 50).info.hex, 'b');
+  assert.equal(hitPlane(planes, 200, 200), null);
+});
+
+test('details show the callsign, and the minimum refresh is 5 seconds', () => {
+  const p = {fixAt: 1000, info: {callsign: 'DAL123', type: 'B738', altitudeFt: 32000, speedKt: 450, track: 270}};
+  const lines = infoLines(p, 6000);
+  assert.equal(lines[0], 'DAL123 · B738');
+  assert.ok(lines.includes('last lookup 5 s ago (position estimated since)'));
+  assert.equal(REFRESH_MIN_S, 5);
+  assert.ok(lines.some((l) => l.startsWith('minimum refresh 5 s')));
 });

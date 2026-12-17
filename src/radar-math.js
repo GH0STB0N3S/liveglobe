@@ -1,6 +1,6 @@
-// Plain maths for the plane radar box: where an aircraft sits on the box, relative to the user.
-// No imports, so it can be tested on its own.
+// Plain maths for the plane radar box. No imports, so it can be tested on its own.
 const KM_PER_DEG = 111.32;
+export const REFRESH_MIN_S = 5;
 
 // Returns {x, y} in -1..1 (x right, y down) from the centre, or null when the aircraft is beyond `radiusKm`.
 export function radarPoint(lat, lng, centre, radiusKm) {
@@ -9,4 +9,30 @@ export function radarPoint(lat, lng, centre, radiusKm) {
   const dist = Math.hypot(dx, dy);
   if (dist > radiusKm) return null;
   return {x: dx / radiusKm, y: (0 - dy) / radiusKm};
+}
+
+// The nearest plane whose dot (set on the last draw) is within maxPx of (x, y), or null.
+export function hitPlane(planes, x, y, maxPx = 10) {
+  let best = null;
+  let bestD = maxPx;
+  for (const p of planes) {
+    if (!p.dot) continue;
+    const d = Math.hypot(p.dot.x - x, p.dot.y - y);
+    if (d <= bestD) { best = p; bestD = d; }
+  }
+  return best;
+}
+
+// Lines for the details popup. `now` in ms; the position is estimated between lookups.
+export function infoLines(p, now, refreshS = REFRESH_MIN_S) {
+  const i = p.info ?? {};
+  const age = Math.max(0, Math.round((now - p.fixAt) / 1000));
+  return [
+    `${i.callsign || i.hex || 'unknown'}${i.type ? ` · ${i.type}` : ''}`,
+    `altitude ${i.altitudeFt ?? '?'} ft`,
+    `speed ${i.speedKt ?? '?'} kt`,
+    `heading ${i.track ?? '?'}°`,
+    `last lookup ${age} s ago (position estimated since)`,
+    `minimum refresh ${refreshS} s (adsb.lol publishes no limit)`,
+  ];
 }

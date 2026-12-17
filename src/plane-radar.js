@@ -1,14 +1,22 @@
 // Plane radar box on the weather page: aircraft within about 25 miles of the user.
-// One lookup when location is allowed; the small refresh icon asks again. Nothing else is polled.
-import {fetchJSON} from './feed.js?v=47';
-import {radarPoint} from './radar-math.js?v=47';
+// One lookup when location is allowed; the refresh icon asks again. Between lookups each dot moves
+// along its last track and speed, redrawn once a second. Tap a dot for its details.
+import {fetchJSON} from './feed.js?v=48';
+import {radarPoint, hitPlane, infoLines, REFRESH_MIN_S} from './radar-math.js?v=48';
+import {projectPlane} from './layers/planes.js?v=48';
 
 const RADIUS_NM = 22; // about 25 miles
 const RADIUS_KM = RADIUS_NM * 1.852;
 const API = 'https://api.adsb.lol/v2';
+const TICK_MS = 1000;
 
 export function createPlaneRadar(host) {
   let centre = null;
+  let planes = [];
+  let timer = null;
+  let selectedKey = null;
+  let size = {w: 0, h: 0, dpr: 0};
+
   const head = document.createElement('div');
   head.className = 'wx-planes-head';
   const title = document.createElement('div');
@@ -28,14 +36,30 @@ export function createPlaneRadar(host) {
   const status = document.createElement('div');
   status.className = 'wx-caption';
   status.textContent = 'planes load when your location is allowed';
-  host.append(head, canvas, status);
+  const info = document.createElement('div');
+  info.className = 'wx-plane-info';
+  info.hidden = true;
+  const infoBody = document.createElement('div');
+  const infoClose = document.createElement('button');
+  infoClose.type = 'button';
+  infoClose.className = 'wx-plane-close';
+  infoClose.setAttribute('aria-label', 'Close plane details');
+  infoClose.textContent = '×';
+  info.append(infoBody, infoClose);
+  host.append(head, canvas, status, info);
 
-  function draw(list) {
+  const keyOf = (p) => p.info.hex || p.info.callsign;
+
+  function draw() {
+    const now = Date.now();
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
+    if (w !== size.w || h !== size.h || dpr !== size.dpr) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      size = {w, h, dpr};
+    }
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -52,18 +76,70 @@ export function createPlaneRadar(host) {
     ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r);
     ctx.stroke();
     ctx.fillStyle = '#eee6d6';
-    for (const a of list) {
-      const p = radarPoint(a.lat, a.lng, centre, RADIUS_KM);
-      if (!p) continue;
-      ctx.fillRect(cx + p.x * r - 1.5, cy + p.y * r - 1.5, 3, 3);
+    for (const p of planes) {
+      const pos = projectPlane(p, now);
+      const rp = radarPoint(pos.lat, pos.lng, centre, RADIUS_KM);
+      p.dot = rp ? {x: cx + rp.x * r, y: cy + rp.y * r} : null;
+      if (!p.dot) continue;
+      ctx.fillRect(p.dot.x - 1.5, p.dot.y - 1.5, 3, 3);
+      if (selectedKey && keyOf(p) === selectedKey) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(p.dot.x, p.dot.y, 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
-    // Crosshair on the user's position, at the centre of the box.
     ctx.strokeStyle = '#ffffff';
     ctx.beginPath();
     ctx.moveTo(cx - 8, cy); ctx.lineTo(cx + 8, cy);
     ctx.moveTo(cx, cy - 8); ctx.lineTo(cx, cy + 8);
     ctx.stroke();
   }
+
+  function showInfo() {
+    const p = planes.find((x) => keyOf(x) === selectedKey);
+    if (!p) { selectedKey = null; info.hidden = true; return; }
+    const lines = infoLines(p, Date.now(), REFRESH_MIN_S);
+    infoBody.replaceChildren(...lines.map((text, n) => {
+      const d = document.createElement('div');
+      if (n === 0) d.className = 'wx-plane-first';
+      d.textContent = text;
+      return d;
+    }));
+    info.hidden = false;
+  }
+
+  function tick() {
+    draw();
+    if (selectedKey) showInfo();
+  }
+
+  function ensureTimer() {
+    if (!timer && planes.length) timer = setInterval(tick, TICK_MS);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      clearInterval(timer);
+      timer = null;
+    } else if (planes.length) {
+      tick();
+      ensureTimer();
+    }
+  });
+
+  canvas.addEventListener('click', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const hit = hitPlane(planes, e.clientX - rect.left, e.clientY - rect.top);
+    selectedKey = hit ? keyOf(hit) : null;
+    if (hit) showInfo(); else info.hidden = true;
+    draw();
+  });
+  infoClose.addEventListener('click', () => {
+    selectedKey = null;
+    info.hidden = true;
+    draw();
+  });
 
   async function load() {
     if (!centre) return;
@@ -73,12 +149,29 @@ export function createPlaneRadar(host) {
       // Rounded to about 100 m, same as the place lookup. The position is sent for this request only.
       const url = `${API}/lat/${centre.lat.toFixed(3)}/lon/${centre.lng.toFixed(3)}/dist/${RADIUS_NM}`;
       const json = await fetchJSON(url);
-      const list = (json.aircraft ?? json.ac ?? [])
+      const fixAt = Date.now();
+      planes = (json.aircraft ?? json.ac ?? [])
         .filter((a) => Number.isFinite(a.lat) && Number.isFinite(a.lon))
-        .map((a) => ({lat: a.lat, lng: a.lon}));
-      draw(list);
-      const inside = list.filter((a) => radarPoint(a.lat, a.lng, centre, RADIUS_KM)).length;
-      status.textContent = `${inside} aircraft in range · updated ${new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`;
+        .map((a) => ({
+          lat: a.lat,
+          lng: a.lon,
+          track: typeof a.track === 'number' ? a.track : null,
+          fixAt,
+          dot: null,
+          info: {
+            hex: a.hex || '',
+            callsign: a.flight?.trim() || '',
+            type: a.t || '',
+            altitudeFt: typeof a.alt_baro === 'number' ? a.alt_baro : null,
+            speedKt: typeof a.gs === 'number' ? Math.round(a.gs) : null,
+            track: typeof a.track === 'number' ? Math.round(a.track) : null,
+          },
+        }));
+      const inside = planes.filter((p) => radarPoint(p.lat, p.lng, centre, RADIUS_KM)).length;
+      status.textContent = `${inside} aircraft in range · looked up ${new Date(fixAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`;
+      draw();
+      ensureTimer();
+      if (selectedKey) showInfo();
     } catch (err) {
       status.textContent = `planes: ${err.message}`;
     } finally {
