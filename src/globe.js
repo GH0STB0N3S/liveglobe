@@ -1,11 +1,11 @@
 // Wraps globe.gl. Only this module touches the library's global.
-import {escapeHtml} from './util.js?v=15';
+import {escapeHtml} from './util.js?v=16';
 
 // A small arrow that points along the aircraft's heading. Built with DOM calls only.
 function planeIcon(d, onPlaneClick) {
   const NS = 'http://www.w3.org/2000/svg';
   const wrap = document.createElement('div');
-  wrap.style.cssText = 'pointer-events:auto;cursor:pointer;padding:6px;margin:-6px;';
+  wrap.style.cssText = 'pointer-events:auto;cursor:pointer;padding:6px;margin:-6px;display:flex;align-items:center;'; 
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('width', '16');
@@ -16,11 +16,27 @@ function planeIcon(d, onPlaneClick) {
   path.setAttribute('fill', '#ffe066');
   svg.append(path);
   wrap.append(svg);
+  // Callout: callsign and flight level. Shown only when the globe is zoomed in (see setLabelsForAltitude).
+  const tag = document.createElement('span');
+  tag.className = 'plane-tag';
+  const ft = Number(d.info?.altitudeFt);
+  const fl = Number.isFinite(ft) ? ` FL${Math.round(ft / 100)}` : '';
+  tag.textContent = `${d.info?.callsign || d.info?.hex || '?'}${fl}`;
+  wrap.append(tag);
   wrap.addEventListener('click', (e) => {
     e.stopPropagation();
     onPlaneClick(d);
   });
   return wrap;
+}
+
+let labelsOn = false;
+// Turns plane callouts on or off only when the state changes (no per-frame DOM writes).
+export function setLabelsForAltitude(container, altitude) {
+  const on = altitude < 1.4;
+  if (on === labelsOn) return;
+  labelsOn = on;
+  container.classList.toggle('labels-on', on);
 }
 
 export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = () => {}} = {}) {

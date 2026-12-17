@@ -1,14 +1,14 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector} from './layers/planes.js?v=15';
-import {layers} from './layers/index.js?v=15';
-import {createGlobe} from './globe.js?v=15';
-import {renderKeys, renderPanel} from './ui.js?v=15';
-import {fetchJSON} from './feed.js?v=15';
-import {createFlat} from './flat.js?v=15';
-import {createRegion} from './region.js?v=15';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=15';
-import {lookupRoute, knownRoute} from './route.js?v=15';
+import {projectPlane, trackVector} from './layers/planes.js?v=16';
+import {layers} from './layers/index.js?v=16';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=16';
+import {renderKeys, renderPanel} from './ui.js?v=16';
+import {fetchJSON} from './feed.js?v=16';
+import {createFlat} from './flat.js?v=16';
+import {createRegion} from './region.js?v=16';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=16';
+import {lookupRoute, knownRoute} from './route.js?v=16';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -241,6 +241,7 @@ function leaveFlat() {
 }
 
 globe?.onChange((pov) => {
+  setLabelsForAltitude(document.getElementById('globe'), pov.altitude);
   if (!flatMode && pov.altitude < 0.5) enterFlat(pov);
   if (!flatMode && pov.altitude < 2) region.update(pov.lat, pov.lng, pov.altitude < 0.2 ? 1 : 0);
   else region.hide();

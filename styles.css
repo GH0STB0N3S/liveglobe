@@ -428,3 +428,7 @@ button.row { cursor: pointer; }
 #sheet #weather { font-family: inherit; line-height: 1.7; }
 #sheet #weather div { border-bottom: 1px solid rgba(155, 255, 184, 0.15); padding: 4px 0; }
 #stash { display: none; }
+
+/* Aircraft callouts: hidden at world scale, shown when the globe is zoomed in. */
+.plane-tag { display: none; margin-left: 4px; font: 10px ui-monospace, Menlo, monospace; color: #9bffb8; white-space: nowrap; text-shadow: 0 0 2px #000, 0 0 2px #000; pointer-events: none; }
+#globe.labels-on .plane-tag { display: inline; }
