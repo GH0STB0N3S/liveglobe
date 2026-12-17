@@ -1,7 +1,7 @@
-// Cloudflare Worker: forwards aircraft requests to airplanes.live and adds CORS headers,
+// Cloudflare Worker: forwards aircraft requests to adsb.fi (opendata) and adds CORS headers,
 // so the browser can read them. Only the point query is allowed (no open proxy).
 // Answers are cached at Cloudflare's edge for 20 s, so many phones share one upstream call.
-const UPSTREAM = 'https://api.airplanes.live';
+const UPSTREAM = 'https://opendata.adsb.fi/api';
 const POINT = /^\/v2\/point\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(\d{1,3})$/;
 const TTL_SECONDS = 20;
 
@@ -36,7 +36,8 @@ export default {
       }
     }
 
-    const upstream = await fetch(`${UPSTREAM}/v2/point/${lat}/${lon}/${radius}`, {
+    // adsb.fi uses lat/lon/dist paths (dist in nautical miles), same JSON as ADS-B Exchange v2.
+    const upstream = await fetch(`${UPSTREAM}/v2/lat/${lat}/lon/${lon}/dist/${radius}`, {
       headers: {'User-Agent': 'liveglobe-proxy'},
     });
     const headers = new Headers(cors);

@@ -16,7 +16,7 @@ test('valid point query is forwarded with CORS', async () => {
   const res = await worker.fetch(req('/v2/point/40/-100/250'));
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('Access-Control-Allow-Origin'), '*');
-  assert.equal(seen, 'https://api.airplanes.live/v2/point/40/-100/250');
+  assert.equal(seen, 'https://opendata.adsb.fi/api/v2/lat/40/lon/-100/dist/250');
 });
 
 test('other paths are refused (not an open proxy)', async () => {
