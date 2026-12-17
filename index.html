@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Orbitron:wght@500;700&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
   <div id="globe" aria-label="Live map"></div>
@@ -32,9 +32,11 @@
   <div class="scan" aria-hidden="true"></div>
   <aside id="keys" aria-label="API keys"></aside>
   <aside id="panel" aria-label="Layers"></aside>
+  <aside id="plane" aria-label="Aircraft details" hidden></aside>
+  <aside id="region" aria-label="Forecast for this area" hidden></aside>
   <button id="locate" class="locate" type="button" aria-label="Zoom to my location">▲</button>
   <script src="https://cdn.jsdelivr.net/npm/globe.gl@2"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script type="module" src="src/app.js?v=4"></script>
+  <script type="module" src="src/app.js?v=5"></script>
 </body>
 </html>

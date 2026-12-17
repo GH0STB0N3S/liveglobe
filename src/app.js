@@ -5,6 +5,7 @@ import {createGlobe} from './globe.js';
 import {renderKeys, renderPanel} from './ui.js';
 import {fetchJSON} from './feed.js';
 import {createFlat} from './flat.js';
+import {createRegion} from './region.js';
 import {KEY_DEFS, getKey, setKey} from './keys.js';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
@@ -29,7 +30,32 @@ function tryInit(name, fn) {
   }
 }
 
-const globe = tryInit('globe', () => createGlobe(document.getElementById('globe')));
+const planeCard = document.getElementById('plane');
+function showPlane(d) {
+  const i = d.info;
+  const rows = [
+    i.callsign || '(no callsign)',
+    i.type ? `type ${i.type}` : null,
+    i.registration ? `reg ${i.registration}` : null,
+    `altitude ${i.altitudeFt} ft`,
+    i.speedKt !== null ? `speed ${i.speedKt} kt` : null,
+    i.track !== null ? `heading ${i.track}°` : null,
+    `icao ${i.hex}`,
+  ].filter(Boolean);
+  planeCard.replaceChildren(...rows.map((r) => {
+    const line = document.createElement('div');
+    line.textContent = r;
+    return line;
+  }));
+  planeCard.hidden = false;
+}
+
+planeCard.addEventListener('click', () => {
+  planeCard.hidden = true;
+});
+
+const globe = tryInit('globe', () => createGlobe(document.getElementById('globe'), {onPlaneClick: showPlane}));
+const region = createRegion(document.getElementById('region'));
 
 const keyBox = renderKeys(document.getElementById('keys'), KEY_DEFS, (keyId, value) => {
   const ok = setKey(keyId, value);
@@ -118,6 +144,8 @@ function leaveFlat() {
 
 globe?.onChange((pov) => {
   if (!flatMode && pov.altitude < 0.5) enterFlat(pov);
+  if (!flatMode && pov.altitude < 2) region.update(pov.lat, pov.lng);
+  else region.hide();
 });
 
 function publish() {

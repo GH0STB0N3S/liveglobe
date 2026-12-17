@@ -35,6 +35,17 @@ export const planes = {
         alt: Math.max(0.002, feet * FEET_TO_EARTH_RADII * 3),
         r: 0.12,
         color: '#bdbdbd',
+        kind: 'plane',
+        track: typeof ac.track === 'number' ? ac.track : 0,
+        info: {
+          callsign: ac.flight?.trim() || '',
+          hex: ac.hex || '',
+          type: ac.t || '',
+          registration: ac.r || '',
+          altitudeFt: feet,
+          speedKt: typeof ac.gs === 'number' ? Math.round(ac.gs) : null,
+          track: typeof ac.track === 'number' ? Math.round(ac.track) : null,
+        },
         label: `${ac.flight?.trim() || ac.hex || '?'} ${feet} ft`,
       });
     }

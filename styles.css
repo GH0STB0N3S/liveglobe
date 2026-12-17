@@ -357,3 +357,35 @@ input[type="checkbox"] {
   max-height: 40vh;
   overflow: auto;
 }
+
+/* Aircraft details card (tap a plane) and the area forecast strip. */
+#plane {
+  position: fixed;
+  left: 50%;
+  top: calc(60px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  z-index: 11;
+  min-width: 200px;
+  padding: 10px 14px;
+  background: rgba(7, 7, 11, 0.92);
+  border: 1px solid #3a3a3a;
+  border-radius: 10px;
+  font: 12px/1.5 var(--mono);
+  color: #e6e6e6;
+  cursor: pointer;
+}
+
+#region {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  max-width: 100%;
+  padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+  background: rgba(7, 7, 11, 0.88);
+  border-top: 1px solid #3a3a3a;
+  border-left: 1px solid #3a3a3a;
+  border-radius: 10px 0 0 0;
+  font: 11px/1.4 var(--mono);
+  color: #d6d6d6;
+}
