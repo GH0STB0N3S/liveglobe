@@ -1,0 +1,41 @@
+name: aircraft-feed
+
+# Saves a snapshot of aircraft near the default map centre to the `data` branch.
+# The app reads planes.json from there, so no Cloudflare worker is needed.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aircraft-feed
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+
+      - name: Download the aircraft snapshot
+        run: |
+          curl -fsS --max-time 60 -A "liveglobe-feed" \
+            "https://opendata.adsb.fi/api/v2/lat/40/lon/-100/dist/250" -o planes.json.new
+          mv planes.json.new planes.json
+
+      - name: Commit if changed
+        run: |
+          git config user.name "aircraft-feed"
+          git config user.email "aircraft-feed@users.noreply.github.com"
+          git add planes.json
+          if git diff --cached --quiet; then
+            echo "No change"
+          else
+            git commit -m "aircraft snapshot $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git push
+          fi
