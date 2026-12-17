@@ -1,6 +1,6 @@
 // Weather panel for the middle of the view, from Open-Meteo (no API key).
 // More rows appear as you zoom in (detail 1).
-import {fetchJSON} from './feed.js?v=8';
+import {fetchJSON} from './feed.js?v=9';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 
@@ -36,7 +36,6 @@ export function createRegion(container) {
     if (detail >= 1) {
       rows.push(`HUMIDITY ${c.relative_humidity_2m}%`, `CONDITION ${condition(c.weather_code).toUpperCase()}`);
     }
-    container.hidden = false;
     container.replaceChildren(...rows.map((text) => {
       const line = document.createElement('div');
       line.textContent = text;
@@ -55,7 +54,6 @@ export function createRegion(container) {
       render(lastDetail);
     } catch (err) {
       if (myToken === token) {
-        container.hidden = false;
         container.textContent = `forecast: ${err.message}`;
       }
     }
@@ -78,7 +76,7 @@ export function createRegion(container) {
       }, 1200);
     },
     hide() {
-      container.hidden = true;
+      container.textContent = 'zoom in to load weather';
     },
   };
 }

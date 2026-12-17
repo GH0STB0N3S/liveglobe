@@ -1,18 +1,20 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {layers} from './layers/index.js?v=8';
-import {createGlobe} from './globe.js?v=8';
-import {renderKeys, renderPanel} from './ui.js?v=8';
-import {fetchJSON} from './feed.js?v=8';
-import {createFlat} from './flat.js?v=8';
-import {createRegion} from './region.js?v=8';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=8';
-import {lookupRoute, knownRoute} from './route.js?v=8';
+import {layers} from './layers/index.js?v=9';
+import {createGlobe} from './globe.js?v=9';
+import {renderKeys, renderPanel} from './ui.js?v=9';
+import {fetchJSON} from './feed.js?v=9';
+import {createFlat} from './flat.js?v=9';
+import {createRegion} from './region.js?v=9';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=9';
+import {lookupRoute, knownRoute} from './route.js?v=9';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
-const results = new Map(); // layer id -> {points, polygons, summary?}
+const results = new Map(); // layer id -> {points, polygons}
 const runs = new Map(); // layer id -> {controller, timer, busy}
 const resumeOnShow = new Set();
+const statusText = new Map(); // layer id -> last status line
+const SHORT = {planes: 'AIRCRAFT', quakes: 'QUAKES', alerts: 'ALERTS', iss: 'ISS', outages: 'OUTAGES'};
 
 // Each optional part starts on its own: if one fails, the rest still load.
 function problem(msg) {
@@ -22,6 +24,7 @@ function problem(msg) {
     box.textContent += msg + '\n';
   }
 }
+
 function tryInit(name, fn) {
   try {
     return fn();
@@ -31,47 +34,99 @@ function tryInit(name, fn) {
   }
 }
 
-const planeCard = document.getElementById('plane');
+// ---- The one popup style: every detail opens here. ----
+const stash = document.getElementById('stash');
+const sheet = document.getElementById('sheet');
+const sheetBody = document.getElementById('sheet-body');
+const sheetTitle = document.getElementById('sheet-title');
+let borrowed = []; // nodes that live in the stash and go back there on close
+let sheetKey = null;
 
-function routeRow(callsign) {
-  if (!callsign) return null;
+function closeSheet() {
+  for (const node of borrowed) stash.append(node);
+  borrowed = [];
+  sheetKey = null;
+  sheetBody.replaceChildren();
+  sheet.hidden = true;
+}
+
+function openSheet(title, nodes = [], {borrow = [], key = null} = {}) {
+  closeSheet();
+  sheetTitle.textContent = title;
+  borrowed = borrow;
+  sheetKey = key;
+  sheetBody.replaceChildren(...nodes, ...borrow);
+  sheet.hidden = false;
+}
+
+document.getElementById('sheet-x').addEventListener('click', closeSheet);
+
+function note(text) {
+  const el = document.createElement('div');
+  el.className = 'row';
+  el.textContent = text;
+  return el;
+}
+
+function tap(text, onClick) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'row';
+  el.textContent = text;
+  el.addEventListener('click', onClick);
+  return el;
+}
+
+// ---- Aircraft ----
+function routeText(callsign) {
+  if (!callsign) return 'route: no callsign';
   const r = knownRoute(callsign.trim());
   if (r === undefined) return 'route: looking up...';
   if (r === null) return 'route: not in database';
   return `route ${r.origin.icao || '?'} → ${r.destination.icao || '?'}`;
 }
-function showPlane(d) {
+
+function openPlane(d) {
   const i = d.info;
-  const rows = [
-    i.callsign || '(no callsign)',
-    i.type ? `type ${i.type}` : null,
-    i.registration ? `reg ${i.registration}` : null,
-    `altitude ${i.altitudeFt} ft`,
-    i.speedKt !== null ? `speed ${i.speedKt} kt` : null,
-    i.track !== null ? `heading ${i.track}°` : null,
-    `icao ${i.hex}`,
-    routeRow(i.callsign),
-  ].filter(Boolean);
-  if (i.callsign && knownRoute(i.callsign.trim()) === undefined) {
-    lookupRoute(i.callsign).then(() => {
+  const key = `plane:${i.hex}`;
+  openSheet('AIRCRAFT', [
+    note(i.callsign || '(no callsign)'),
+    note(`type ${i.type || '—'}  ·  reg ${i.registration || '—'}`),
+    note(`altitude ${i.altitudeFt} ft  ·  speed ${i.speedKt ?? '—'} kt`),
+    note(`heading ${i.track ?? '—'}°  ·  icao ${i.hex}`),
+    note(routeText(i.callsign)),
+  ], {key});
+  const cs = i.callsign?.trim();
+  if (cs && knownRoute(cs) === undefined) {
+    lookupRoute(cs).then(() => {
       publish();
-      if (!planeCard.hidden) showPlane(d);
+      if (sheetKey === key) openPlane(d);
     }).catch((err) => problem(`route: ${err.message}`));
   }
-  planeCard.replaceChildren(...rows.map((r) => {
-    const line = document.createElement('div');
-    line.textContent = r;
-    return line;
-  }));
-  planeCard.hidden = false;
 }
 
-planeCard.addEventListener('click', () => {
-  planeCard.hidden = true;
-});
+// ---- Layer lists and the weather popup ----
+function openLayerList(id) {
+  const layer = byId.get(id);
+  const title = SHORT[id] ?? layer.label;
+  const nodes = [note(statusText.get(id) ?? 'not started')];
+  if (layer.needsKey && !getKey(layer.needsKey)) {
+    nodes.push(note('add the API key in MENU'));
+  }
+  let pts = results.get(id)?.points ?? [];
+  if (id === 'planes') pts = [...pts].sort((a, b) => (b.info?.altitudeFt ?? 0) - (a.info?.altitudeFt ?? 0));
+  for (const p of pts.slice(0, 80)) {
+    nodes.push(id === 'planes' ? tap(p.label, () => openPlane(p)) : note(p.label));
+  }
+  if (pts.length > 80) nodes.push(note(`…and ${pts.length - 80} more`));
+  openSheet(title, nodes);
+}
 
-const globe = tryInit('globe', () => createGlobe(document.getElementById('globe'), {onPlaneClick: showPlane}));
-const region = createRegion(document.getElementById('region'));
+// ---- Globe, flat map and weather ----
+const weatherEl = document.getElementById('weather');
+const region = createRegion(weatherEl);
+
+const globe = tryInit('globe', () => createGlobe(document.getElementById('globe'), {onPlaneClick: openPlane}));
 
 const keyBox = renderKeys(document.getElementById('keys'), KEY_DEFS, (keyId, value) => {
   const ok = setKey(keyId, value);
@@ -115,7 +170,7 @@ const panel = renderPanel(document.getElementById('panel'), layers, {
       stop(id);
       results.delete(id);
       publish();
-      panel.setStatus(id, 'off');
+      setStatus(id, 'off');
     }
   },
   onInput(id) {
@@ -125,9 +180,13 @@ const panel = renderPanel(document.getElementById('panel'), layers, {
 
 const flatEl = document.getElementById('flat');
 let flatMode = false;
-const flat = tryInit('zoom view', () => createFlat(flatEl, {onExit: () => leaveFlat(), onProblem: problem, onMove: (lat, lng, zoom) => { region.update(lat, lng, zoom >= 6 ? 1 : 0); updateHud(); }}));
+const flat = tryInit('zoom view', () => createFlat(flatEl, {
+  onExit: () => leaveFlat(),
+  onProblem: problem,
+  onMove: (lat, lng, zoom) => region.update(lat, lng, zoom >= 6 ? 1 : 0),
+}));
 
-// Zoom from globe altitude to a Leaflet zoom level (about 3 to 9).
+// Zoom from globe altitude to a Leaflet zoom level (about 3 to 12).
 function zoomFor(altitude) {
   return Math.max(3, Math.min(12, Math.round(2 + Math.log2(0.9 / altitude) * 1.6)));
 }
@@ -162,28 +221,9 @@ globe?.onChange((pov) => {
   if (!flatMode && pov.altitude < 0.5) enterFlat(pov);
   if (!flatMode && pov.altitude < 2) region.update(pov.lat, pov.lng, pov.altitude < 0.2 ? 1 : 0);
   else region.hide();
-  updateHud(pov);
 });
 
-function publish() {
-  const points = [];
-  const polygons = [];
-  for (const result of results.values()) {
-    points.push(...result.points);
-    polygons.push(...result.polygons);
-  }
-  globe?.setData(points, polygons);
-  flat?.setData(points, polygons);
-  const planes = results.get('planes')?.points.length ?? 0;
-  document.getElementById('planes-count').textContent = planes.toLocaleString('en-US');
-  document.getElementById('planes-box').hidden = !runs.has('planes') && planes === 0;
-  const arcs = routeArcs(results.get('planes')?.points ?? []);
-  globe?.setArcs(arcs);
-  flat?.setArcs(arcs);
-  document.getElementById('routes-count').textContent = String(arcs.length);
-}
-
-// One dashed arc per aircraft whose route is known.
+// ---- Routes: one dashed arc per aircraft whose route is known ----
 function routeArcs(planePoints) {
   const seen = new Set();
   const arcs = [];
@@ -221,30 +261,70 @@ async function resolveRoutes(planePoints) {
   }
 }
 
-// Bottom readout: lat/lon of the view centre and the UTC clock.
-function updateHud(pov) {
-  const view = flatMode ? flat?.center() : pov;
-  if (!view) return;
-  const lat = view.lat;
-  const lng = view.lng;
-  document.getElementById('hud-pos').textContent =
-    'LAT ' + Math.abs(lat).toFixed(2) + (lat >= 0 ? 'N' : 'S') + '  LON ' + Math.abs(lng).toFixed(2) + (lng >= 0 ? 'E' : 'W');
-}
-setInterval(() => {
-  document.getElementById('hud-utc').textContent = new Date().toISOString().slice(0, 19).replace('T', ' ') + 'Z';
-}, 1000);
+// ---- Readout bar: one chip per layer, plus WEATHER ----
+const bar = document.getElementById('bar');
+const chips = new Map();
 
+function addChip(id, text, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chip';
+  b.textContent = text;
+  b.addEventListener('click', onClick);
+  bar.append(b);
+  chips.set(id, b);
+}
+
+addChip('weather', 'WEATHER', () => openSheet('WEATHER', [], {borrow: [weatherEl]}));
+for (const id of Object.keys(SHORT)) {
+  if (byId.has(id)) addChip(id, SHORT[id], () => openLayerList(id));
+}
+
+function updateChips() {
+  for (const [id, chip] of chips) {
+    if (id === 'weather') continue;
+    const n = results.get(id)?.points.length;
+    const running = runs.has(id);
+    chip.textContent = `${SHORT[id]} ${n !== undefined ? n : running ? '…' : 'off'}`;
+  }
+}
+
+document.getElementById('menu-btn').addEventListener('click', () => {
+  openSheet('MENU', [], {borrow: [document.getElementById('panel'), document.getElementById('keys')]});
+});
+
+// ---- Merging results ----
+function publish() {
+  const points = [];
+  const polygons = [];
+  for (const result of results.values()) {
+    points.push(...result.points);
+    polygons.push(...result.polygons);
+  }
+  globe?.setData(points, polygons);
+  flat?.setData(points, polygons);
+  const arcs = routeArcs(results.get('planes')?.points ?? []);
+  globe?.setArcs(arcs);
+  flat?.setArcs(arcs);
+  updateChips();
+}
+
+function setStatus(id, text, bad = false) {
+  statusText.set(id, text);
+  panel.setStatus(id, text, bad);
+}
+
+// ---- Running layers ----
 function start(id) {
   stop(id);
   const layer = byId.get(id);
-
   let key = '';
   if (layer.needsKey) {
     key = getKey(layer.needsKey);
     if (!key) {
       results.delete(id);
       publish();
-      panel.setStatus(id, 'add API key above', true);
+      setStatus(id, 'add API key in MENU', true);
       return;
     }
   }
@@ -266,7 +346,7 @@ function start(id) {
       results.set(id, data);
       const n = data.points.length + data.polygons.length;
       const count = data.summary ?? `${n} ${n === 1 ? 'item' : 'items'}`;
-      panel.setStatus(id, `ok ${new Date().toLocaleTimeString()} · ${count}`);
+      setStatus(id, `ok ${new Date().toLocaleTimeString()} · ${count}`);
       publish();
       if (id === 'planes') resolveRoutes(data.points);
     } catch (err) {
@@ -274,10 +354,10 @@ function start(id) {
       if (err.message === 'HTTP 429') {
         // The feed is rate-limiting us: pause this layer for a minute.
         run.cooldownUntil = Date.now() + 60_000;
-        panel.setStatus(id, 'busy, retrying in 60 s');
+        setStatus(id, 'rate limited by the feed, retrying in 60 s');
         return;
       }
-      panel.setStatus(id, `error: ${err.message}`, true);
+      setStatus(id, `error: ${err.message}`, true);
     } finally {
       run.busy = false;
     }
@@ -309,10 +389,15 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+// UTC clock in the top bar.
+setInterval(() => {
+  document.getElementById('utc').textContent = new Date().toISOString().slice(0, 19).replace('T', ' ') + 'Z';
+}, 1000);
+
 window.addEventListener('resize', () => globe?.resize());
 globe?.resize();
-
+updateChips();
 for (const layer of layers) {
   if (panel.isOn(layer.id)) start(layer.id);
-  else panel.setStatus(layer.id, 'off');
+  else setStatus(layer.id, 'off');
 }
