@@ -36,3 +36,21 @@ export function infoLines(p, now, refreshS = REFRESH_MIN_S) {
     `minimum refresh ${Math.round(refreshS / 60)} min (the saved snapshot updates every 5 min)`,
   ];
 }
+
+// Great-circle distance in nautical miles.
+export function distanceNm(lat1, lon1, lat2, lon2) {
+  const r = Math.PI / 180;
+  const dlat = (lat2 - lat1) * r;
+  const dlon = (lon2 - lon1) * r;
+  const h = Math.sin(dlat / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dlon / 2) ** 2;
+  return 2 * 3440.065 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+// The state files to read for a centre: every state with a coverage circle that reaches within `marginNm` of it.
+export function statesNear(states, centre, marginNm = 25) {
+  const out = [];
+  for (const s of states) {
+    if (s.circles.some((c) => distanceNm(centre.lat, centre.lng, c.lat, c.lon) <= c.nm + marginNm)) out.push(s.abbr);
+  }
+  return out;
+}

@@ -34,3 +34,22 @@ test('details show the callsign, and the minimum refresh is 5 seconds', () => {
   assert.equal(REFRESH_MIN_S, 300);
   assert.ok(lines.some((l) => l.startsWith('minimum refresh 5 min')));
 });
+
+import {distanceNm, statesNear} from '../src/radar-math.js';
+
+test('distance in nautical miles is about right', () => {
+  const d = distanceNm(36.6, -88.3, 37.8, -85.7); // Murray to central Kentucky, about 144 nm
+  assert.ok(d > 130 && d < 160, String(d));
+  assert.equal(distanceNm(36.6, -88.3, 36.6, -88.3), 0);
+});
+
+test('the radar reads the state files whose circles reach the user', () => {
+  const states = [
+    {abbr: 'KY', circles: [{lat: 36.8, lon: -86.5, nm: 80}]},
+    {abbr: 'TN', circles: [{lat: 35.9, lon: -87.5, nm: 50}]},
+    {abbr: 'TX', circles: [{lat: 31, lon: -99, nm: 100}]},
+  ];
+  const near = statesNear(states, {lat: 36.6, lng: -88.3});
+  assert.ok(near.includes('KY') && near.includes('TN'));
+  assert.ok(!near.includes('TX'));
+});

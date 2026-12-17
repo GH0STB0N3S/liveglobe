@@ -1,0 +1,45 @@
+name: aircraft-states
+
+# Every 5 minutes: fetches aircraft for every state's coverage circles (states.json on main),
+# then replaces the `data` branch with one fresh commit. No history is kept.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aircraft-states
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Fetch aircraft per state
+        working-directory: site
+        run: node scripts/aircraft-states.mjs ../out
+
+      - name: Replace the data branch with this snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p publish && cp out/*.json publish/ && cd publish
+          git init -q -b data
+          git config user.name "aircraft-states"
+          git config user.email "aircraft-states@users.noreply.github.com"
+          git add -A
+          git commit -q -m "aircraft snapshot $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/data

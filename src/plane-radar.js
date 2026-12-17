@@ -1,19 +1,19 @@
 // Plane radar box on the weather page: aircraft within about 25 miles of the user.
-// One lookup when location is allowed; the refresh icon asks again. Between lookups each dot moves
-// along its last track and speed, redrawn once a second. Tap a dot for its details.
-import {fetchJSON} from './feed.js?v=52';
-import {radarPoint, hitPlane, infoLines, REFRESH_MIN_S} from './radar-math.js?v=52';
-import {projectPlane} from './layers/planes.js?v=52';
+// Reads the per-state aircraft files saved every 5 minutes (data branch), only for the states whose
+// coverage reaches the user. Planes within 25 miles are kept on the phone, so your position is never sent.
+// Between saves each dot moves along its last track and speed, redrawn once a second. Tap a dot for details.
+import {fetchJSON} from './feed.js?v=53';
+import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=53';
+import {projectPlane} from './layers/planes.js?v=53';
 
-const RADIUS_NM = 22; // about 25 miles
-const RADIUS_KM = RADIUS_NM * 1.852;
-// The aircraft snapshot saved every 5 minutes by .github/workflows/aircraft-feed.yml (over Kentucky, 200 nm).
-// The phone picks out planes within 25 miles itself, so your position is never sent.
-const SNAPSHOT = 'https://raw.githubusercontent.com/GH0STB0N3S/liveglobe/data/planes.json';
+const RANGE_NM = 25;
+const RANGE_KM = RANGE_NM * 1.852;
+const RAW = 'https://raw.githubusercontent.com/GH0STB0N3S/liveglobe/data';
 const TICK_MS = 1000;
 
 export function createPlaneRadar(host) {
   let centre = null;
+  let table = null;
   let planes = [];
   let timer = null;
   let selectedKey = null;
@@ -80,7 +80,7 @@ export function createPlaneRadar(host) {
     ctx.fillStyle = '#eee6d6';
     for (const p of planes) {
       const pos = projectPlane(p, now);
-      const rp = radarPoint(pos.lat, pos.lng, centre, RADIUS_KM);
+      const rp = radarPoint(pos.lat, pos.lng, centre, RANGE_KM);
       p.dot = rp ? {x: cx + rp.x * r, y: cy + rp.y * r} : null;
       if (!p.dot) continue;
       ctx.fillRect(p.dot.x - 1.5, p.dot.y - 1.5, 3, 3);
@@ -148,27 +148,37 @@ export function createPlaneRadar(host) {
     refresh.disabled = true;
     status.textContent = 'loading planes…';
     try {
-      const json = await fetchJSON(SNAPSHOT);
-      const fixAt = (Number(json.now) || Date.now() / 1000) * 1000; // when the snapshot was taken
-      planes = (json.aircraft ?? json.ac ?? [])
-        .filter((a) => Number.isFinite(a.lat) && Number.isFinite(a.lon))
-        .map((a) => ({
-          lat: a.lat,
-          lng: a.lon,
-          track: typeof a.track === 'number' ? a.track : null,
-          fixAt,
-          dot: null,
-          info: {
-            hex: a.hex || '',
-            callsign: a.flight?.trim() || '',
-            type: a.t || '',
-            altitudeFt: typeof a.alt_baro === 'number' ? a.alt_baro : null,
-            speedKt: typeof a.gs === 'number' ? Math.round(a.gs) : null,
-            track: typeof a.track === 'number' ? Math.round(a.track) : null,
-          },
-        }));
-      const inside = planes.filter((p) => radarPoint(p.lat, p.lng, centre, RADIUS_KM)).length;
-      status.textContent = `${inside} aircraft in range · snapshot ${new Date(fixAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`;
+      if (!table) table = await fetchJSON('states.json');
+      const abbrs = statesNear(table.states, centre, RANGE_NM);
+      const files = await Promise.all(abbrs.map((a) => fetchJSON(`${RAW}/${a}.json`).catch(() => null)));
+      const byHex = new Map();
+      let newest = 0;
+      for (const f of files) {
+        if (!f) continue;
+        const at = (Number(f.now) || 0) * 1000;
+        newest = Math.max(newest, at);
+        for (const a of f.aircraft ?? []) {
+          if (!byHex.has(a.hex)) byHex.set(a.hex, {...a, fixAt: at});
+        }
+      }
+      if (!newest) throw new Error('no aircraft files yet');
+      planes = [...byHex.values()].map((a) => ({
+        lat: a.lat,
+        lng: a.lon,
+        track: typeof a.track === 'number' ? a.track : null,
+        fixAt: a.fixAt,
+        dot: null,
+        info: {
+          hex: a.hex,
+          callsign: (a.flight || '').trim(),
+          type: a.t || '',
+          altitudeFt: typeof a.alt_baro === 'number' ? a.alt_baro : null,
+          speedKt: typeof a.gs === 'number' ? Math.round(a.gs) : null,
+          track: typeof a.track === 'number' ? Math.round(a.track) : null,
+        },
+      }));
+      const inside = planes.filter((p) => radarPoint(p.lat, p.lng, centre, RANGE_KM)).length;
+      status.textContent = `${inside} aircraft in range · snapshot ${new Date(newest).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`;
       draw();
       ensureTimer();
       if (selectedKey) showInfo();
