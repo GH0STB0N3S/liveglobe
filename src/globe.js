@@ -1,5 +1,5 @@
 // Wraps globe.gl. Only this module touches the library's global.
-import {escapeHtml} from './util.js?v=7';
+import {escapeHtml} from './util.js?v=8';
 
 // A small arrow that points along the aircraft's heading. Built with DOM calls only.
 function planeIcon(d, onPlaneClick) {

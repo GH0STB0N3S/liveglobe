@@ -1,5 +1,5 @@
 // Position of the International Space Station from wheretheiss.at.
-import {toNumber} from '../util.js?v=7';
+import {toNumber} from '../util.js?v=8';
 
 const EARTH_RADIUS_KM = 6371;
 

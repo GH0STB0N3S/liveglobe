@@ -1,12 +1,12 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {layers} from './layers/index.js?v=7';
-import {createGlobe} from './globe.js?v=7';
-import {renderKeys, renderPanel} from './ui.js?v=7';
-import {fetchJSON} from './feed.js?v=7';
-import {createFlat} from './flat.js?v=7';
-import {createRegion} from './region.js?v=7';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=7';
+import {layers} from './layers/index.js?v=8';
+import {createGlobe} from './globe.js?v=8';
+import {renderKeys, renderPanel} from './ui.js?v=8';
+import {fetchJSON} from './feed.js?v=8';
+import {createFlat} from './flat.js?v=8';
+import {createRegion} from './region.js?v=8';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=8';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons, summary?}
@@ -109,7 +109,7 @@ const panel = renderPanel(document.getElementById('panel'), layers, {
 
 const flatEl = document.getElementById('flat');
 let flatMode = false;
-const flat = tryInit('zoom view', () => createFlat(flatEl, {onExit: () => leaveFlat(), onProblem: problem}));
+const flat = tryInit('zoom view', () => createFlat(flatEl, {onExit: () => leaveFlat(), onProblem: problem, onMove: (lat, lng, zoom) => { region.update(lat, lng, zoom >= 6 ? 1 : 0); updateHud(); }}));
 
 // Zoom from globe altitude to a Leaflet zoom level (about 3 to 9).
 function zoomFor(altitude) {
@@ -144,8 +144,9 @@ function leaveFlat() {
 
 globe?.onChange((pov) => {
   if (!flatMode && pov.altitude < 0.5) enterFlat(pov);
-  if (!flatMode && pov.altitude < 2) region.update(pov.lat, pov.lng);
+  if (!flatMode && pov.altitude < 2) region.update(pov.lat, pov.lng, pov.altitude < 0.2 ? 1 : 0);
   else region.hide();
+  updateHud(pov);
 });
 
 function publish() {
@@ -157,7 +158,23 @@ function publish() {
   }
   globe?.setData(points, polygons);
   flat?.setData(points, polygons);
+  const planes = results.get('planes')?.points.length ?? 0;
+  document.getElementById('planes-count').textContent = planes.toLocaleString('en-US');
+  document.getElementById('planes-box').hidden = !runs.has('planes') && planes === 0;
 }
+
+// Bottom readout: lat/lon of the view centre and the UTC clock.
+function updateHud(pov) {
+  const view = flatMode ? flat?.center() : pov;
+  if (!view) return;
+  const lat = view.lat;
+  const lng = view.lng;
+  document.getElementById('hud-pos').textContent =
+    'LAT ' + Math.abs(lat).toFixed(2) + (lat >= 0 ? 'N' : 'S') + '  LON ' + Math.abs(lng).toFixed(2) + (lng >= 0 ? 'E' : 'W');
+}
+setInterval(() => {
+  document.getElementById('hud-utc').textContent = new Date().toISOString().slice(0, 19).replace('T', ' ') + 'Z';
+}, 1000);
 
 function start(id) {
   stop(id);

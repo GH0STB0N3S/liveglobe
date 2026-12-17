@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Orbitron:wght@500;700&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
   <div id="globe" aria-label="Live map"></div>
@@ -34,9 +34,12 @@
   <aside id="panel" aria-label="Layers"></aside>
   <aside id="plane" aria-label="Aircraft details" hidden></aside>
   <aside id="region" aria-label="Forecast for this area" hidden></aside>
+  <header id="mon-head" aria-label="Monitor header"><span class="mon-title">GLOBAL MONITOR // AIR TRAFFIC &amp; WEATHER // LIVE FEED</span><span class="mon-clock" id="hud-utc"></span><span class="mon-scan">SCAN: ACTIVE <i>●</i></span></header>
+  <aside id="planes-box" class="hud-box" aria-label="Air traffic summary" hidden><div class="hud-title">AIR TRAFFIC SUMMARY</div><div>ACTIVE FLIGHTS: <span id="planes-count">0</span></div><div>SOURCE: adsb.lol (community feed)</div></aside>
+  <footer id="hudbar" aria-label="Readout"><span>FILTERS: [AIRCRAFT] [RADAR] [FORECAST]</span><span id="hud-pos"></span></footer>
   <button id="locate" class="locate" type="button" aria-label="Zoom to my location">▲</button>
   <script src="https://cdn.jsdelivr.net/npm/globe.gl@2"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script type="module" src="src/app.js?v=7"></script>
+  <script type="module" src="src/app.js?v=8"></script>
 </body>
 </html>
