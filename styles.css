@@ -718,14 +718,13 @@ body.globe-on #glayers-wrap { display: flex; }
 @keyframes wx-peel { from { transform: none; opacity: 1; } to { transform: perspective(900px) rotateY(-75deg) translateX(-18%); transform-origin: left center; opacity: 0; } }
 @keyframes wx-unpeel { from { transform: scale(0.16); transform-origin: top right; opacity: 0; } to { transform: none; opacity: 1; } }
 
-/* Text inside the squares: a soft glow, with fine TV lines running through every letter. */
+/* Text inside the squares: solid white with a dark halo (sample B). No glow and no TV lines in the letters. */
 :is(#weather-screen .wx-now, #weather-screen .wx-status, #weather-screen .wx-feels, #weather-screen .wx-hilo, #weather-screen .wx-tile-title, #weather-screen .wx-cond-sub,
     #weather-screen .wx-cond-time, #weather-screen .wx-cond-temp, #weather-screen .wx-caption, #weather-screen .wx-story-title, #weather-screen .wx-story-meta,
     #weather-screen .wx-local-status, #weather-screen .wx-sun-now, #weather-screen .wx-sun-rise, #weather-screen .wx-sun-set, #weather-screen .wx-sky,
     #weather-screen .wx-pin-speed, #weather-screen .wx-pin-dir, #weather-screen .wx-pin-unit, #weather-screen .wx-wind-legend, #weather-screen .wx-full-title,
     #weather-screen .wx-story-full-head, #stash .menu-label, #stash .credits, #glayers .menu-label, #my-world .corner-label, #to-dash, #top .brand, #top #utc) {
-  background-image: repeating-linear-gradient(to bottom, #ffffff 0 1px, #d9d2c4 1px 2px);
-  -webkit-background-clip: text; background-clip: text;
-  color: transparent; -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 3px rgba(243, 233, 210, 0.6));
+  color: #ffffff; -webkit-text-fill-color: #ffffff;
+  font-weight: 700;
+  text-shadow: 0 0 2px #000, 0 0 4px #000, 0 1px 0 #000;
 }
