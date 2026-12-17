@@ -512,3 +512,21 @@ button.row { cursor: pointer; }
 #stash.open #bar .chip { width: 100%; text-align: left; }
 #stash.open #locate { display: block; position: static !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important; width: 100%; box-sizing: border-box; }
 #stash.open .menu-item { display: block; width: 100%; font: 12px ui-monospace, Menlo, monospace; letter-spacing: 1px; padding: 10px 14px; color: #9bffb8; background: rgba(155, 255, 184, 0.11); border: 2px solid rgba(155, 255, 184, 0.6); border-radius: 40px; cursor: pointer; box-sizing: border-box; }
+
+/* Weather tiles: live map in each tile; wind arrows; full-screen view with a 12-hour scrubber. */
+.wx-rain { grid-column: 1 / span 2; aspect-ratio: auto; cursor: pointer; }
+.wx-square { aspect-ratio: 1 / 1; cursor: pointer; }
+.wx-tile .wx-map { height: auto; flex: 1 1 auto; min-height: 120px; margin-top: 8px; }
+.wx-rain .wx-map { height: 200px; flex: none; }
+.wx-tile { display: flex; flex-direction: column; }
+.wx-caption { font-size: 10px; margin-top: 4px; opacity: 0.75; }
+.wx-arrow-wrap { background: none; border: 0; }
+.wx-arrow { font-size: 18px; line-height: 22px; text-align: center; color: #9bffb8; text-shadow: 0 0 2px #000; }
+.wx-full { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; padding: 56px 12px 16px; box-sizing: border-box; background: #000; font-family: ui-monospace, Menlo, monospace; color: var(--mon); }
+.wx-full-title { font-size: 14px; letter-spacing: 0.06em; }
+.wx-full-close { position: absolute; top: 14px; right: 12px; font: 12px ui-monospace, Menlo, monospace; color: #9bffb8; background: rgba(0,0,0,0.7); border: 1px solid var(--mon); padding: 6px 10px; cursor: pointer; }
+.wx-full-map { flex: 1 1 auto; min-height: 200px; margin: 10px 0; border: 1px solid var(--mon-line); }
+.wx-full-bar { display: flex; align-items: center; gap: 12px; }
+.wx-scrub { flex: 1; accent-color: #9bffb8; }
+.wx-scrub-label { min-width: 62px; text-align: right; font-size: 13px; }
+.wx-full-cap { font-size: 10px; margin-top: 8px; opacity: 0.75; }
