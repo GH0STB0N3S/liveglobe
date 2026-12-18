@@ -2,9 +2,9 @@
 // Reads the per-state aircraft files saved every 5 minutes (data branch), only for the states whose
 // coverage reaches the user. Planes within 25 miles are kept on the phone, so your position is never sent.
 // Between saves each dot moves along its last track and speed, redrawn once a second. Tap a dot for details.
-import {fetchJSON} from './feed.js?v=65';
-import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=65';
-import {projectPlane} from './layers/planes.js?v=65';
+import {fetchJSON} from './feed.js?v=66';
+import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=66';
+import {projectPlane} from './layers/planes.js?v=66';
 
 const RANGE_NM = 25;
 const RANGE_KM = RANGE_NM * 1.852;
@@ -133,9 +133,20 @@ export function createPlaneRadar(host) {
   // The photo is loaded from its own URL and credited with a link to its page; it is not downloaded.
   const photoCache = new Map();
   let photoHex = null;
+  // Last choice when no photo loads: the silhouette for the type code (VRSOperatorFlags, GPL-3.0; credited in Settings).
+  function showSilhouette(type) {
+    photo.replaceChildren();
+    if (!/^[A-Z0-9]{2,5}$/.test(type || '')) { photo.textContent = `photo: ${type}`; return; }
+    const img = document.createElement('img');
+    img.src = `assets/silhouettes/${type}.png`;
+    img.alt = `${type} silhouette`;
+    img.className = 'wx-plane-silhouette';
+    img.addEventListener('error', () => { photo.replaceChildren(); photo.textContent = `photo: ${type}`; });
+    photo.append(img);
+  }
   function paintPhoto(type, entry) {
     photo.classList.remove('wx-plane-photo-img');
-    if (!entry) { photo.replaceChildren(); photo.textContent = `photo: ${type}`; return; }
+    if (!entry) { showSilhouette(type); return; }
     const img = document.createElement('img');
     img.src = entry.src;
     img.alt = `${type} photo`;

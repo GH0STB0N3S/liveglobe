@@ -746,3 +746,6 @@ body.globe-on #glayers-wrap { display: flex; }
 .wx-plane-photo.wx-plane-photo-img { display: block; height: auto; min-height: 0; padding: 0; }
 .wx-plane-photo-img .wx-plane-credit { display: block; background: #000; text-align: left; }
 .wx-plane-credit { color: #fff; font: 10px/1.2 system-ui, sans-serif; padding: 2px 4px; }
+
+/* Plane silhouette (last-choice picture) */
+.wx-plane-silhouette { width: 100%; height: auto; display: block; }
