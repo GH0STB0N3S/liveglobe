@@ -4,15 +4,15 @@
 // Data is fetched when the app opens: Open-Meteo (no key) for the numbers on a grid around you,
 // RainViewer (no key) for the radar frames. Local news is fetched when you press its button.
 // Your position is used only for these requests and is not saved.
-import {fetchJSON} from './feed.js?v=67';
-import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=67';
-import {createPlaneRadar} from './plane-radar.js?v=67';
-import {startLavaLamp} from './lava-lamp.js?v=67';
-import {minutesOf, clockLabel, sunFraction, skyState, skyPhrase} from './sun-math.js?v=67';
+import {fetchJSON} from './feed.js?v=68';
+import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=68';
+import {createPlaneRadar} from './plane-radar.js?v=68';
+import {startLavaLamp} from './lava-lamp.js?v=68';
+import {minutesOf, clockLabel, sunFraction, skyState, skyPhrase} from './sun-math.js?v=68';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
-const EOX_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg';
+const EOX_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg';
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const GRID_STEP = 0.75; // degrees between grid points
 const GRID_HALF = 2; // 5 x 5 grid, about 230 miles across

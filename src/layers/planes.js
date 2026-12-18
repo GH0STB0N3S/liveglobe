@@ -1,6 +1,6 @@
 // Aircraft within a radius of a center point, from the adsb.lol community feed.
 // Personal, non-commercial use. No API key is needed today; the terms may change.
-import {clamp, toNumber} from '../util.js?v=67';
+import {clamp, toNumber} from '../util.js?v=68';
 
 const API = 'https://api.adsb.lol/v2';
 const FEET_TO_EARTH_RADII = 0.3048 / 6_371_000;
