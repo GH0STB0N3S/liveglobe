@@ -152,8 +152,8 @@ export function createWeatherScreen(root, {onGlobe}) {
   const grid = el('div', 'wx-grid');
   grid.append(
     condTile,
-    makeTile('rain', 'Precipitation', 'wx-rain'),
     planeBox,
+    makeTile('rain', 'Precipitation', 'wx-rain'),
     makeTile('wind', 'Wind', 'wx-wind'),
     localBox,
   );

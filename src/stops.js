@@ -42,8 +42,11 @@ export function sortStops(list) {
       date: s.date || null,
       note: s.note || '',
       address: addressOf(s),
+      // Coordinates from the tracker, when it has them (decimal degrees).
+      lat: Number.isFinite(Number(s.lat)) && s.lat !== null && s.lat !== '' ? Number(s.lat) : undefined,
+      lng: Number.isFinite(Number(s.lng)) && s.lng !== null && s.lng !== '' ? Number(s.lng) : undefined,
     };
-    if (rec.address) mapped.push(rec); else noAddress.push(rec);
+    if (rec.address || rec.lat !== undefined) mapped.push(rec); else noAddress.push(rec);
   }
   return {mapped, noAddress};
 }

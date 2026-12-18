@@ -36,3 +36,17 @@ test('the last placed stops are saved and come back on the next open', async () 
   saveLastStops(list);
   assert.deepEqual(loadLastStops(), list);
 });
+
+test('a stop that already has coordinates is not looked up again', async () => {
+  let calls = 0;
+  const real = globalThis.fetch;
+  globalThis.fetch = async (...a) => { calls += 1; return real(...a); };
+  try {
+    const out = await placeStops([{name: 'Example Shop G', address: 'Other St', lat: 36.7, lng: -88.3}]);
+    assert.equal(calls, 0);
+    assert.equal(out[0].lat, 36.7);
+    assert.equal(out[0].lng, -88.3);
+  } finally {
+    globalThis.fetch = real;
+  }
+});

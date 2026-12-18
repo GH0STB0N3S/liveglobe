@@ -53,3 +53,13 @@ test('heat is kept when the stop has one', () => {
   assert.equal(mapped.find((s) => s.name === 'Example Shop A').heat, 'hot');
   assert.equal(mapped.find((s) => s.name === 'Example Shop B').heat, null);
 });
+
+test('sortStops keeps coordinates the tracker gives, and counts a coordinate-only stop as mapped', () => {
+  const out = sortStops(readStopList(page([
+    {tab: 'Testville', company: 'Example Shop E', cid: '5', address: '300 Test St', interest: 'Y', lat: 36.5, lng: -88.1},
+    {tab: 'Testville', company: 'Example Shop F', cid: '6', address: 'NO ADDRESS', interest: 'N', lat: 36.6, lng: -88.2},
+  ])));
+  assert.equal(out.mapped.length, 2);
+  assert.equal(out.mapped[0].lat, 36.5);
+  assert.equal(out.mapped[0].lng, -88.1);
+});

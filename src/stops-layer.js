@@ -1,7 +1,7 @@
 // Lead Tracker stops on the map. Everything runs on this phone: the password, the saved key,
 // the decrypted stops and the address lookups stay here.
 import {openTracker, openWithKey, readPageBlobs} from './stops-crypto.js?v=87';
-import {readStopList, sortStops} from './stops.js?v=87';
+import {readStopList, sortStops} from './stops.js?v=88';
 
 const PAGE_URL = 'https://raw.githubusercontent.com/GH0STB0N3S/ttsleadtracker/main/index.html';
 const GEO_KEY = 'lg_stop_geo';
@@ -57,6 +57,7 @@ export async function placeStops(mapped, onUpdate = () => {}) {
   const cache = geoCache();
   let changed = false;
   for (const s of mapped) {
+    if (Number.isFinite(s.lat) && Number.isFinite(s.lng)) continue; // the tracker already gave a position
     if (cache[s.address] === undefined) {
       try {
         cache[s.address] = await geocode(s.address);
@@ -72,8 +73,10 @@ export async function placeStops(mapped, onUpdate = () => {}) {
   if (changed) saveGeoCache(cache);
   // Copy each found position onto its stop, so the map gets a real lat and lng.
   return mapped
-    .filter((s) => cache[s.address])
-    .map((s) => ({...s, lat: cache[s.address].lat, lng: cache[s.address].lng}));
+    .filter((s) => Number.isFinite(s.lat) || cache[s.address])
+    .map((s) => (Number.isFinite(s.lat) && Number.isFinite(s.lng)
+      ? s
+      : {...s, lat: cache[s.address].lat, lng: cache[s.address].lng}));
 }
 
 // True when a key is already saved on this phone (so no password is needed).
