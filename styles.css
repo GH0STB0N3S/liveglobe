@@ -852,3 +852,7 @@ body.globe-on #glayers-wrap { top: 45%; }
 @font-face { font-family: "Source Serif 4"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/source-serif-400.woff2) format("woff2"); }
 @font-face { font-family: "Source Serif 4"; font-style: italic; font-weight: 400; font-display: swap; src: url(fonts/source-serif-400-italic.woff2) format("woff2"); }
 @font-face { font-family: "Oswald"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/oswald-400.woff2) format("woff2"); }
+
+/* Gothic title font for the story page masthead (v98). */
+@font-face { font-family: "UnifrakturMaguntia"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/unifraktur-400.woff2) format("woff2"); }
+.wx-news-mast { font-family: "UnifrakturMaguntia", "Playfair Display", Georgia, serif; font-size: 26px; letter-spacing: 0; text-transform: none; text-align: center; line-height: 1.1; }
