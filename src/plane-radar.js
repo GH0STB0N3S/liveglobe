@@ -2,9 +2,9 @@
 // Reads the per-state aircraft files saved every 5 minutes (data branch), only for the states whose
 // coverage reaches the user. Planes within 25 miles are kept on the phone, so your position is never sent.
 // Between saves each dot moves along its last track and speed, redrawn once a second. Tap a dot for details.
-import {fetchJSON} from './feed.js?v=63';
-import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=63';
-import {projectPlane} from './layers/planes.js?v=63';
+import {fetchJSON} from './feed.js?v=64';
+import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=64';
+import {projectPlane} from './layers/planes.js?v=64';
 
 const RANGE_NM = 25;
 const RANGE_KM = RANGE_NM * 1.852;
@@ -134,6 +134,7 @@ export function createPlaneRadar(host) {
   const photoCache = new Map();
   let photoHex = null;
   function paintPhoto(type, entry) {
+    photo.classList.remove('wx-plane-photo-img');
     if (!entry) { photo.replaceChildren(); photo.textContent = `photo: ${type}`; return; }
     const img = document.createElement('img');
     img.src = entry.src;
@@ -146,6 +147,7 @@ export function createPlaneRadar(host) {
     const credit = document.createElement('div');
     credit.className = 'wx-plane-credit';
     credit.textContent = entry.by === "Wikipedia" ? "Image: Wikipedia" : `Photo: ${entry.by} · Planespotters.net`;
+    photo.classList.add('wx-plane-photo-img');
     photo.replaceChildren(link, credit);
   }
   // First choice: the aircraft type's picture from its Wikipedia article (the same page the popup links to).
