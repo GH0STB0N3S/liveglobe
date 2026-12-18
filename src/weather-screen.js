@@ -314,6 +314,10 @@ export function createWeatherScreen(root, {onGlobe}) {
     const t = tiles[kind];
     if (kind === 'wind') {
       windPanel(t.map, 0);
+      // Diagnostic: the caption reports the forecast grid size and the wind overlay's drawn size.
+      const ov = t.map.querySelector('.wx-wind-overlay');
+      const box = ov ? ov.getBoundingClientRect() : null;
+      t.caption.textContent = `wind: ${grid12 ? grid12.length : 0} grid points, ${ov ? ov.childElementCount : 0} parts, box ${box ? Math.round(box.width) : 0}x${box ? Math.round(box.height) : 0}`;
       return;
     }
     if (!t.mapObj) {
