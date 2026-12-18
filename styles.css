@@ -910,3 +910,12 @@ body.dock-open #place-search { top: auto; }
 #weather-screen .wx-paper-item .wx-news-pic { margin: 0 0 8px; }
 #weather-screen .wx-paper-item .wx-news-head { font-size: 19px; line-height: 1.25; }
 #weather-screen .wx-paper-item .wx-story-text { margin-top: 6px; }
+
+/* News page on the dark theme: cream text and rules (the paper styles above are black on white). */
+#weather-screen .wx-news-mast, #weather-screen .wx-news-dateline { color: #eee6d6; }
+#weather-screen .wx-news-mast { border-bottom-color: rgba(238, 230, 214, 0.6); }
+#weather-screen .wx-news-rule { border-top-color: rgba(238, 230, 214, 0.6); }
+#weather-screen .wx-news-dateline { border-bottom-color: rgba(238, 230, 214, 0.6); }
+#weather-screen .wx-paper-item .wx-news-head { color: #eee6d6; text-align: left; font-weight: 700; font-size: 19px; }
+#weather-screen .wx-paper-item .wx-story-text { color: #d8d0bf; font-size: 14px; line-height: 1.4; }
+#weather-screen .wx-paper-item .wx-news-pic { border: none; }
