@@ -408,9 +408,13 @@ export function createWeatherScreen(root, {onGlobe}) {
     const m = makeMap(mapEl, true);
     addYouMarker(m); // marks your position on the map, so it moves with the map when you drag
     const group = window.L.layerGroup().addTo(m);
-    m.setView([center.lat, center.lng], 6, {animate: false});
     m.invalidateSize();
+    if (kind === 'rain') m.fitBounds(US_BOUNDS, {animate: false}); // same framing as the dashboard tile
+    else m.setView([center.lat, center.lng], 6, {animate: false});
     paint(group, kind, 0);
+    // The rain view also runs the radar loop, the same layer the dashboard tile shows.
+    const radar = kind === 'rain' ? {mapObj: m, caption: el('div')} : null;
+    if (radar) drawRadarFrame(radar);
     if (kind === 'temp') cap.textContent = `${tempRange(0)}. Each number is °F at one point, about 230 miles across.`;
     scrub.addEventListener('input', () => {
       const i = Number(scrub.value);
@@ -418,10 +422,11 @@ export function createWeatherScreen(root, {onGlobe}) {
       label.textContent = hourLabel(times[startIdx + i], i);
       if (kind === 'temp') cap.textContent = `${tempRange(i)}. Each number is °F at one point, about 230 miles across.`;
     });
-    full = {wrap, map: m};
+    full = {wrap, map: m, radar};
   }
   function closeFull() {
     if (!full) return;
+    if (full.radar) clearInterval(full.radar.loop);
     if (full.map) full.map.remove();
     full.wrap.remove();
     full = null;
