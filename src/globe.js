@@ -153,9 +153,11 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
       world.pathsData(pts.length > 1 ? [{pts}] : []);
     },
     setData(points, polygons) {
+      // Stops are drawn as WebGL points (cheap). Planes and other icons stay as HTML elements.
+      const stops = points.filter((p) => p.kind === 'stop');
       const planes = points.filter((p) => p.kind === 'plane').slice(0, 300);
-      const others = points.filter((p) => p.kind !== 'plane').slice(0, 200);
-      world.pointsData([]);
+      const others = points.filter((p) => p.kind !== 'plane' && p.kind !== 'stop').slice(0, 200);
+      world.pointsData(stops);
       world.htmlElementsData([...planes, ...others]);
       world.polygonsData(polygons);
     },
