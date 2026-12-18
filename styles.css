@@ -830,3 +830,4 @@ body.globe-on #glayers-wrap { top: 45%; }
 /* ISS live video above the news (v89). */
 .wx-iss { margin-bottom: 12px; }
 .wx-iss-frame { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--mon-line); margin-top: 6px; background: #000; }
+.wx-iss-link { display: block; margin-top: 8px; padding: 14px; text-align: center; border: 1px solid var(--mon-line); color: var(--mon); text-decoration: underline; }
