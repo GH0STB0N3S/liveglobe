@@ -5,7 +5,7 @@
 // RainViewer (no key) for the radar frames. Local news is fetched when you press its button.
 // Your position is used only for these requests and is not saved.
 import {fetchJSON} from './feed.js?v=87';
-import {savedGuardianKey, saveGuardianKey, guardianUrl, guardianStories} from './guardian-news.js?v=94';
+import {savedNewsKey, saveNewsKey, newsdataUrl, newsdataStories} from './newsdata-news.js?v=102';
 import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=87';
 import {createPlaneRadar} from './plane-radar.js?v=87';
 import {startLavaLamp} from './lava-lamp.js?v=87';
@@ -162,24 +162,24 @@ export function createWeatherScreen(root, {onGlobe}) {
   // National news pane
   const natStatus = el('div', 'wx-local-status', 'most covered stories, last 24 hours');
   const natList = el('div', 'wx-stories');
-  // Guardian key: typed once, saved on this phone only.
+  // News key: typed once, saved on this phone only.
   const keyRow = el('div', 'wx-key-row');
   const keyInput = document.createElement('input');
   keyInput.type = 'password';
   keyInput.className = 'wx-key-input';
-  keyInput.placeholder = 'Guardian key';
+  keyInput.placeholder = 'NewsData key';
   keyInput.autocomplete = 'off';
   const keySave = el('button', 'wx-key-save', 'Save key');
   keySave.type = 'button';
   keySave.addEventListener('click', () => {
     if (!keyInput.value.trim()) return;
-    saveGuardianKey(keyInput.value);
+    saveNewsKey(keyInput.value);
     keyInput.value = '';
     keyRow.hidden = true;
     loadNational(true);
   });
   keyRow.append(keyInput, keySave);
-  keyRow.hidden = !!savedGuardianKey();
+  keyRow.hidden = !!savedNewsKey();
   newsPane.append(keyRow, el('div', 'wx-tile-title', 'Top news, worldwide'), natStatus, natList);
 
   root.prepend(lava); // one lava lamp behind every tile, under the glass
@@ -481,7 +481,7 @@ export function createWeatherScreen(root, {onGlobe}) {
     link.href = story.url || '#';
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    body.append(link, el('div', 'wx-full-cap', 'Summary and link come from The Guardian. Full articles open on theguardian.com.'));
+    body.append(link, el('div', 'wx-full-cap', 'Summary and link come from NewsData.io. Full articles open on the source site.'));
     wrap.append(body, close);
     document.body.append(wrap);
     full = {wrap, map: null};
@@ -539,14 +539,14 @@ export function createWeatherScreen(root, {onGlobe}) {
     natBusy = true;
     natStatus.textContent = 'loading…';
     try {
-      const key = savedGuardianKey();
+      const key = savedNewsKey();
       if (!key) {
-        natStatus.textContent = 'paste your Guardian key above';
+        natStatus.textContent = 'paste your NewsData key above';
         return;
       }
-      const json = await fetchJSON(guardianUrl(key));
-      renderStories(natList, guardianStories(json), 'No stories found.', openStory);
-      natStatus.textContent = 'latest world stories, The Guardian';
+      const json = await fetchJSON(newsdataUrl(key));
+      renderStories(natList, newsdataStories(json), 'No stories found.', openStory);
+      natStatus.textContent = 'top stories, NewsData.io (up to 12 hours behind)';
       nationalAt = Date.now();
     } catch (err) {
       natStatus.textContent = `news: ${err.message}`;
