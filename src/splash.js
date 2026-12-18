@@ -13,6 +13,28 @@ const ROW_PAUSE_MS = 210; // pause between words
 const END_HOLD_MS = 900; // pause after the last letter
 const FADE_MS = 600;
 
+// The Orbitron font is only known to the page once Google's stylesheet has loaded. Until then
+// document.fonts.load() finds nothing to load, so wait for the face to appear, then load it.
+// After 4 seconds, carry on anyway.
+function waitForOrbitron(maxMs = 4000) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const tick = () => {
+      const known = document.fonts ? [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'Orbitron') : false;
+      if (known) {
+        document.fonts.load('700 40px "Orbitron"').catch(() => {}).then(resolve);
+        return;
+      }
+      if (Date.now() - started > maxMs) {
+        resolve();
+        return;
+      }
+      setTimeout(tick, 100);
+    };
+    tick();
+  });
+}
+
 export function showSplash() {
   // index.html already paints a black #splash at the very start, so the intro fills that one.
   const existing = document.getElementById('splash');
@@ -73,7 +95,7 @@ export function showSplash() {
 
   // Wait for the Orbitron font before anything shows, so the letters are never drawn in a fallback font.
   // Then: stacked letters in the middle, the slide left, and the typing.
-  const fontReady = document.fonts?.load ? document.fonts.load('700 40px "Orbitron"').catch(() => {}) : Promise.resolve();
+  const fontReady = waitForOrbitron();
   fontReady.then(() => {
     if (done) return;
     stack.style.visibility = '';
