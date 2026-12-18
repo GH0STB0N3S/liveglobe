@@ -463,7 +463,7 @@ export function createWeatherScreen(root, {onGlobe}) {
   function openStory(story) {
     closeFull();
     const wrap = el('div', 'wx-full');
-    const close = el('button', 'wx-full-close', 'Close');
+    const close = el('button', 'wx-full-close wx-story-back', 'Back');
     close.type = 'button';
     close.addEventListener('click', closeFull);
     const body = el('div', 'wx-story-full wx-news');
@@ -482,7 +482,7 @@ export function createWeatherScreen(root, {onGlobe}) {
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     body.append(link, el('div', 'wx-full-cap', 'Summary and link come from The Guardian. Full articles open on theguardian.com.'));
-    wrap.append(close, body);
+    wrap.append(body, close);
     document.body.append(wrap);
     full = {wrap, map: null};
   }

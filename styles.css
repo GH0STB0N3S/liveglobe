@@ -859,5 +859,9 @@ body.globe-on #glayers-wrap { top: 45%; }
 
 /* Story page as tested: slightly darker grey around the paper, TV lines over the story (v99). */
 .wx-full:has(.wx-news) { background: #e4e4e4; }
-.wx-news { position: relative; }
-.wx-news::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.22) 3px, rgba(0,0,0,0) 4px); }
+
+/* Story page fills one screen: paper scrolls inside it, Back sits at the bottom, TV lines cover the whole page (v100). */
+.wx-full:has(.wx-news) { padding: 14px 12px 12px; }
+.wx-full:has(.wx-news)::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.22) 3px, rgba(0,0,0,0) 4px); }
+.wx-full:has(.wx-news) .wx-story-full { min-height: 0; }
+.wx-full .wx-story-back { position: static; width: 100%; margin-top: 10px; padding: 12px; font-size: 14px; background: #fff; color: #000; border: 1px solid #000; text-align: center; }
