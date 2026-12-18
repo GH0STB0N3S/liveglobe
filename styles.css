@@ -886,3 +886,13 @@ body.globe-on #glayers-wrap { top: 45%; }
 #weather-screen .wx-tile, #weather-screen .wx-head { margin-bottom: 10px; }
 .wx-full { padding: calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 10px); }
 .wx-full .wx-story-back { margin-bottom: 0; }
+
+/* v106: the arrow is part of the search bar. The old side tab and its rail line are gone.
+   The bar shows on the globe; the chips, layers and menu open with the arrow. */
+#glayers-wrap { display: none !important; }
+#place-search { left: 0; right: 0; bottom: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); gap: 6px; }
+#place-row { display: flex; gap: 8px; align-items: stretch; }
+#place-row input { flex: 1; min-width: 0; }
+#place-toggle { flex: none; width: 52px; font: 16px "Share Tech Mono", ui-monospace, Menlo, monospace; color: var(--mon); background: rgba(0, 0, 0, 0.6); border: 1px solid var(--mon-line); cursor: pointer; }
+body:not(.dock-open) #place-search > :not(#place-row):not(canvas) { display: none !important; }
+body.dock-open #place-search { top: auto; }

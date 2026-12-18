@@ -288,12 +288,15 @@ document.getElementById('settings-close').addEventListener('click', closeSetting
 // Layers tab on the globe: tap to open the layer squares, tap again to close.
 const glTab = document.getElementById('glayers-tab');
 const glPanel = document.getElementById('glayers');
-// The arrow tab is the one toggle: it opens and closes the search sheet (search, chips, layers, menu).
+// The arrow now sits at the end of the search bar: it opens and closes the rest of the sheet (chips, layers, menu).
+// The old side tab and its rail are hidden in styles.css.
 glTab.addEventListener('click', () => {
   const open = !document.body.classList.contains('dock-open');
   document.body.classList.toggle('dock-open', open);
   glTab.setAttribute('aria-expanded', String(open));
-  glTab.textContent = open ? '‹' : '›';
+  glTab.textContent = open ? '▾' : '▸';
+  const bar = document.getElementById('place-toggle');
+  if (bar) bar.textContent = open ? '▾' : '▸';
 });
 createWeatherScreen(wxScreen, {onGlobe: goToGlobe}).start();
 // Start on the dashboard: the globe is already in its corner, with no animation on load.
@@ -506,7 +509,17 @@ for (const [label, icon, action] of menuButtons) {
   b.addEventListener('click', () => action());
   menuGrid.append(b);
 }
-placeBox.append(placeInput, chipRow, menuGrid, placeList);
+// Search row: the input and the arrow share one bar, so there is no separate tab on the globe.
+const placeRow = document.createElement('div');
+placeRow.id = 'place-row';
+const placeToggle = document.createElement('button');
+placeToggle.id = 'place-toggle';
+placeToggle.type = 'button';
+placeToggle.setAttribute('aria-label', 'Show more');
+placeToggle.textContent = '▸';
+placeToggle.addEventListener('click', () => glTab.click());
+placeRow.append(placeInput, placeToggle);
+placeBox.append(placeRow, chipRow, menuGrid, placeList);
 // The layer buttons live in the sheet, between the chips and the menu. The sheet's lava lamp sits behind it.
 placeBox.insertBefore(glPanel, menuGrid);
 glPanel.hidden = true;
@@ -627,9 +640,9 @@ function setPlaceVisible(visible) {
   const el = document.getElementById('place-search');
   if (el) el.hidden = !visible;
 }
-// The sheet shows only when the arrow tab opens it (never on its own, e.g. on the flat map).
+// The search bar shows on the globe only (never on the dashboard or the flat map). The rest of the sheet opens with the arrow.
 function syncPlaceDock() {
-  setPlaceVisible(document.body.classList.contains('dock-open'));
+  setPlaceVisible(document.body.classList.contains('globe-on'));
 }
 new MutationObserver(syncPlaceDock).observe(document.body, {attributes: true, attributeFilter: ['class']});
 syncPlaceDock();
