@@ -2,9 +2,9 @@
 // Reads the per-state aircraft files saved every 5 minutes (data branch), only for the states whose
 // coverage reaches the user. Planes within 25 miles are kept on the phone, so your position is never sent.
 // Between saves each dot moves along its last track and speed, redrawn once a second. Tap a dot for details.
-import {fetchJSON} from './feed.js?v=61';
-import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=61';
-import {projectPlane} from './layers/planes.js?v=61';
+import {fetchJSON} from './feed.js?v=62';
+import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=62';
+import {projectPlane} from './layers/planes.js?v=62';
 
 const RANGE_NM = 25;
 const RANGE_KM = RANGE_NM * 1.852;
@@ -50,6 +50,30 @@ export function createPlaneRadar(host) {
   const photo = document.createElement('div');
   photo.className = 'wx-plane-photo';
   info.append(photo, infoBody, infoClose);
+  // TEMP TEST (delete this block and the wikiBtn lines in showInfo/infoClose to remove): Wikipedia view inside the app, black and white.
+  const wikiBtn = document.createElement('button');
+  wikiBtn.type = 'button';
+  wikiBtn.className = 'wx-wiki-test-btn';
+  wikiBtn.textContent = 'Test: Wikipedia view';
+  const wikiView = document.createElement('div');
+  wikiView.className = 'wx-wiki-test';
+  wikiView.hidden = true;
+  const wikiFrame = document.createElement('iframe');
+  wikiFrame.title = 'Wikipedia test view';
+  const wikiBack = document.createElement('button');
+  wikiBack.type = 'button';
+  wikiBack.className = 'wx-wiki-test-back';
+  wikiBack.textContent = 'Back';
+  wikiView.append(wikiFrame, wikiBack);
+  info.append(wikiView);
+  wikiBtn.addEventListener('click', () => {
+    wikiFrame.src = 'https://en.wikipedia.org/wiki/Boeing_737_Next_Generation';
+    wikiView.hidden = false;
+  });
+  wikiBack.addEventListener('click', () => {
+    wikiView.hidden = true;
+    wikiFrame.src = 'about:blank';
+  });
   const stage = document.createElement('div');
   stage.className = 'wx-radar-stage';
   stage.append(canvas, info);
@@ -117,6 +141,7 @@ export function createPlaneRadar(host) {
       d.textContent = text;
       return d;
     }));
+    infoBody.append(wikiBtn); // TEMP TEST: delete with the block above
     info.hidden = false;
   }
 
@@ -149,6 +174,8 @@ export function createPlaneRadar(host) {
   infoClose.addEventListener('click', () => {
     selectedKey = null;
     info.hidden = true;
+    wikiView.hidden = true; // TEMP TEST: delete with the block above
+    wikiFrame.src = 'about:blank'; // TEMP TEST
     draw();
   });
 
