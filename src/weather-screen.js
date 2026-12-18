@@ -15,6 +15,7 @@ const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
 const EOX_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg';
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const US_BOUNDS = [[24, -125], [50, -66]]; // the rain tile fits the whole lower 48
 const GRID_STEP = 0.75; // degrees between grid points
 const GRID_HALF = 2; // 5 x 5 grid, about 230 miles across
 const CENTER = (2 * GRID_HALF + 1) * GRID_HALF + GRID_HALF; // index of the grid point at your position
@@ -321,8 +322,12 @@ export function createWeatherScreen(root, {onGlobe}) {
       addYouMarker(t.mapObj); // marks your position on the map, so it moves with the map when you drag
       t.group = window.L.layerGroup().addTo(t.mapObj);
     }
-    t.mapObj.setView([center.lat, center.lng], kind === 'rain' ? 6 : 7, {animate: false});
     t.mapObj.invalidateSize();
+    if (kind === 'rain') {
+      t.mapObj.fitBounds(US_BOUNDS, {animate: false});
+    } else {
+      t.mapObj.setView([center.lat, center.lng], 7, {animate: false});
+    }
     if (kind === 'rain') {
       drawRadarFrame(t);
     } else {
