@@ -6,7 +6,7 @@ import {crossesKentucky} from './kentucky.js?v=87';
 import {startStars} from './stars.js?v=87';
 import {createWeatherScreen} from './weather-screen.js?v=114';
 import {layers} from './layers/index.js?v=112';
-import {createGlobe, setLabelsForAltitude, GLOBE_ALTITUDE} from './globe.js?v=113';
+import {createGlobe, setLabelsForAltitude, GLOBE_ALTITUDE} from './globe.js?v=114';
 import {renderKeys, renderPanel} from './ui.js?v=87';
 import {fetchJSON} from './feed.js?v=87';
 import {createFlat} from './flat.js?v=113';
@@ -710,6 +710,7 @@ function leaveFlat() {
 
 globe?.onChange((pov) => {
   setLabelsForAltitude(document.getElementById('globe'), pov.altitude);
+  globe.setPolygonFade(pov.altitude);
   // Zoom band decides which planes show (see bandOf and filterBand).
   const band = bandOf(pov.altitude);
   if (band !== zoomBand) {

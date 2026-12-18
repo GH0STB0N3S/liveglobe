@@ -58,6 +58,18 @@ function planeIcon(d, onPlaneClick) {
 
 let labelsOn = false;
 // Turns plane callouts on or off only when the state changes (no per-frame DOM writes).
+// Country shading: full strength below POLY_FADE_FROM + POLY_FADE_SPAN altitude, gone when zoomed in past POLY_FADE_FROM.
+const POLY_FADE_FROM = 0.8;
+const POLY_FADE_SPAN = 0.4;
+let polyFade = 1;
+let lastStopSig = '';
+let lastPolygonList = null;
+
+// Scales the alpha of an rgba() colour by k (0 to 1).
+function fadeColour(c, k) {
+  return c.replace(/,\s*([\d.]+)\)$/, (m, a) => `,${(parseFloat(a) * k).toFixed(3)})`);
+}
+
 export function setLabelsForAltitude(container, altitude) {
   const on = altitude < 0.8;
   if (on === labelsOn) return;
@@ -89,9 +101,9 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
     .pointColor('color')
     .pointLabel((d) => escapeHtml(d.label))
     .polygonAltitude(0.005)
-    .polygonCapColor((d) => d.capColor ?? 'rgba(255,255,255,0.10)')
+    .polygonCapColor((d) => fadeColour(d.capColor ?? 'rgba(255,255,255,0.10)', polyFade))
     .polygonSideColor(() => 'rgba(255,255,255,0.04)')
-    .polygonStrokeColor(() => '#d0d0d0');
+    .polygonStrokeColor(() => `rgba(208,208,208,${polyFade})`);
 
   world
     .htmlLat('lat')
@@ -129,6 +141,14 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
   world.pointOfView({lat: 20, lng: 0, altitude: DEFAULT_ALTITUDE}, 0);
 
   return {
+    // Country shading fades out when zoomed in past the level it was set for, and back in when zooming out.
+    setPolygonFade(altitude) {
+      const steps = Math.round(Math.min(1, Math.max(0, (altitude - POLY_FADE_FROM) / POLY_FADE_SPAN)) * 4) / 4;
+      if (steps === polyFade) return;
+      polyFade = steps;
+      world.polygonCapColor((d) => fadeColour(d.capColor ?? 'rgba(255,255,255,0.10)', polyFade))
+        .polygonStrokeColor(() => `rgba(208,208,208,${polyFade})`);
+    },
     zoomTo(lat, lng, altitude = 0.6, ms = 1200) {
       world.pointOfView({lat, lng, altitude}, ms);
     },
@@ -157,9 +177,17 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
       const stops = points.filter((p) => p.kind === 'stop');
       const planes = points.filter((p) => p.kind === 'plane').slice(0, 300);
       const others = points.filter((p) => p.kind !== 'plane' && p.kind !== 'stop').slice(0, 200);
-      world.pointsData(stops);
+      // Only hand globe.gl new data when it changed: setting the same points again each second made them flicker.
+      const sig = stops.map((p) => `${p.lat},${p.lng},${p.alt},${p.r},${p.color}`).join('|');
+      if (sig !== lastStopSig) {
+        lastStopSig = sig;
+        world.pointsData(stops);
+      }
       world.htmlElementsData([...planes, ...others]);
-      world.polygonsData(polygons);
+      if (polygons !== lastPolygonList) {
+        lastPolygonList = polygons;
+        world.polygonsData(polygons);
+      }
     },
     resize() {
       // Size to the globe's own box (see #globe in styles.css), not the whole screen.
