@@ -650,6 +650,7 @@ export function createWeatherScreen(root, {onGlobe}) {
 
   // Fetches everything as soon as the app opens. Asks for the position once.
   function start() {
+    loadNational(false); // world news needs no position, so it loads as the app opens and the News tab is ready
     if (!navigator.geolocation) {
       status.textContent = 'this browser cannot give a position';
       return;
