@@ -29,11 +29,11 @@ export function createFlat(container, {onExit, onProblem = () => {}, onMove = ()
     maxZoom: cartoKey ? 20 : 12,
     worldCopyJump: true,
   });
-  const tiles = L.tileLayer(EOX_TILES, {maxZoom: 12, attribution: EOX_ATTRIBUTION}).addTo(map);
+  const tiles = L.tileLayer(EOX_TILES, {maxZoom: 12, attribution: EOX_ATTRIBUTION, className: 'flat-base'}).addTo(map);
   // Leaflet hides the satellite layer above zoom 12, so the street map shows there.
   if (cartoKey) {
     L.tileLayer(`${CARTO_TILES}?key=${encodeURIComponent(cartoKey)}`, {
-      minZoom: STREET_FROM_ZOOM, maxZoom: 20, attribution: CARTO_ATTRIBUTION,
+      minZoom: STREET_FROM_ZOOM, maxZoom: 20, attribution: CARTO_ATTRIBUTION, className: 'flat-base',
     }).addTo(map);
   }
 

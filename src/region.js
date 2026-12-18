@@ -23,6 +23,8 @@ export function createRegion(container) {
   let token = 0;
   let lastCurrent = null;
   let lastPlace = '';
+  let lastShown = '';
+  let hiddenNow = false;
 
   function render(detail) {
     if (!lastCurrent) return;
@@ -64,6 +66,11 @@ export function createRegion(container) {
   return {
     // detail 0 = basic rows, 1 = all rows (used when zoomed in).
     update(lat, lng, detail = 0) {
+      // Zoom and pan send many events a second: only touch the DOM when the shown position or detail changes.
+      const shown = `${lat.toFixed(2)},${lng.toFixed(2)},${detail}`;
+      if (shown === lastShown) return;
+      lastShown = shown;
+      hiddenNow = false;
       lastDetail = detail;
       if (lastCurrent) render(detail);
       clearTimeout(timer);
@@ -76,6 +83,9 @@ export function createRegion(container) {
       }, 1200);
     },
     hide() {
+      if (hiddenNow) return; // called on every zoom event while zoomed out: write once
+      hiddenNow = true;
+      lastShown = '';
       container.textContent = 'zoom in to load weather';
     },
   };

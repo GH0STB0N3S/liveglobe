@@ -937,3 +937,8 @@ body.dock-open #place-search { top: auto; }
 /* News page header: the gothic masthead is removed; the page title is larger and centred where it was. */
 #weather-screen .wx-pane .wx-news-mast { display: none; }
 #weather-screen .wx-pane > .wx-tile-title { font-size: 26px; text-align: center; margin: 14px 0 12px; }
+
+/* Black and white base only. The page-wide grey filter is gone: the Earth texture, the satellite and street maps and the app chrome are greyed one by one, so overlays (alliance shading, war markers, stops, planes, weather) keep their colour. */
+.grey-screen { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.flat-base { filter: grayscale(100%); }
+#top, #to-dash, #glayers-wrap, #place-search, #stash, #sheet, #errbox, #my-world { filter: grayscale(100%); }

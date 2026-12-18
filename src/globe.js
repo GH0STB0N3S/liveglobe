@@ -79,7 +79,7 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
   const world = GlobeFactory()(container)
     .backgroundColor('rgba(0,0,0,0)')
     // NASA Blue Marble texture, served from jsDelivr (CORS enabled), the same host as globe.gl.
-    .globeImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg')
+    .globeImageUrl('./assets/earth-grey.jpg') // black-and-white Earth (Blue Marble, greyed), so coloured overlays stay coloured
     .atmosphereColor('#9a9a9a')
     .showAtmosphere(true)
     .pointLat('lat')
