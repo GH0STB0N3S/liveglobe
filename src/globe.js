@@ -113,6 +113,16 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
     .arcDashGap(0.15)
     .arcDashAnimateTime(3000);
 
+  // PATH layer: one thin line through the Lead Tracker stops, in visit order.
+  world
+    .pathPoints('pts')
+    .pathPointLat((p) => p[0])
+    .pathPointLng((p) => p[1])
+    .pathPointAlt(0.004)
+    .pathColor(() => 'rgba(255,224,102,0.9)')
+    .pathStroke(1.2)
+    .pathTransitionDuration(0);
+
   const controls = world.controls();
   controls.autoRotate = false;
   // Start with the whole globe in view (the size the user wants), not zoomed in.
@@ -137,6 +147,10 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
     },
     setArcs(arcs) {
       world.arcsData(arcs);
+    },
+    // pts: [[lat, lng], ...] in visit order. Pass [] to clear.
+    setPath(pts) {
+      world.pathsData(pts.length > 1 ? [{pts}] : []);
     },
     setData(points, polygons) {
       const planes = points.filter((p) => p.kind === 'plane').slice(0, 300);

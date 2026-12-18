@@ -67,6 +67,7 @@ export function createFlat(container, {onExit, onProblem = () => {}, onMove = ()
   const shapeLayer = L.layerGroup().addTo(map);
   const arcLayer = L.layerGroup().addTo(map);
   const routeLayer = L.layerGroup().addTo(map);
+  const pathLayer = L.layerGroup().addTo(map);
   map.on('click', (e) => onMapClick(e.latlng.lat, e.latlng.lng));
 
   let active = false;
@@ -104,6 +105,11 @@ export function createFlat(container, {onExit, onProblem = () => {}, onMove = ()
     // Keeps the map on your position at a zoom the map allows (12 without a CARTO key, up to 20 with one).
     follow(lat, lng, zoom) {
       map.setView([lat, lng], Math.min(zoom, map.getMaxZoom()), {animate: true});
+    },
+    // PATH layer: [[lat, lng], ...] in visit order. Pass [] to clear.
+    setPath(pts) {
+      pathLayer.clearLayers();
+      if (pts.length > 1) L.polyline(pts, {color: '#ffe066', weight: 2, opacity: 0.85}).addTo(pathLayer);
     },
     setArcs(arcs) {
       arcLayer.clearLayers();

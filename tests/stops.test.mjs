@@ -63,3 +63,21 @@ test('sortStops keeps coordinates the tracker gives, and counts a coordinate-onl
   assert.equal(out.mapped[0].lat, 36.5);
   assert.equal(out.mapped[0].lng, -88.1);
 });
+
+test('PATH runs through placed stops by date, then tracker order, skipping stops with no spot', async () => {
+  const {stopPath} = await import('../src/stops.js');
+  const placed = [
+    {date: '2026-01-02', order: 5, lat: 3, lng: 3},
+    {date: '2026-01-01', order: 9, lat: 2, lng: 2},
+    {date: '2026-01-01', order: 1, lat: 1, lng: 1},
+    {date: '2026-01-03', order: 0, lat: undefined, lng: undefined},
+    {date: '2026-01-04', order: 2, lat: 3, lng: 3},
+  ];
+  assert.deepEqual(stopPath(placed), [[1, 1], [2, 2], [3, 3]]);
+  assert.deepEqual(stopPath([]), []);
+});
+
+test('sortStops keeps each stop\'s place in the tracker list', () => {
+  const {mapped} = sortStops(stops);
+  assert.deepEqual(mapped.map((s) => s.order), [0, 1]);
+});

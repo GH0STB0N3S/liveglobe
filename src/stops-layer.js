@@ -1,7 +1,7 @@
 // Lead Tracker stops on the map. Everything runs on this phone: the password, the saved key,
 // the decrypted stops and the address lookups stay here.
 import {openTracker, openWithKey, readPageBlobs} from './stops-crypto.js?v=87';
-import {readStopList, sortStops} from './stops.js?v=88';
+import {readStopList, sortStops} from './stops.js?v=110';
 
 const PAGE_URL = 'https://raw.githubusercontent.com/GH0STB0N3S/ttsleadtracker/main/index.html';
 const GEO_KEY = 'lg_stop_geo';
@@ -113,6 +113,7 @@ export async function loadStops(password) {
 }
 
 // ---- Points for the map: one record per placed stop, coloured by zone. ----
+export {stopPath} from './stops.js?v=110';
 export function stopPoints(placed, zoneOn) {
   return placed
     // Only stops with a real position go on the map; anything else is skipped, never drawn at (undefined, undefined).

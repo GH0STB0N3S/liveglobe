@@ -33,13 +33,14 @@ export function addressOf(stop) {
 export function sortStops(list) {
   const mapped = [];
   const noAddress = [];
-  for (const s of list) {
+  list.forEach((s, order) => {
     const rec = {
       id: `${s.tab ?? ''}:${s.cid ?? s.full ?? s.company ?? ''}`,
       name: s.company || s.full || 'Stop',
       zone: zoneOf(s),
       heat: s.heat || null,
       date: s.date || null,
+      order, // place in the tracker list, used to keep visits on the same day in order
       note: s.note || '',
       address: addressOf(s),
       // Coordinates from the tracker, when it has them (decimal degrees).
@@ -47,6 +48,19 @@ export function sortStops(list) {
       lng: Number.isFinite(Number(s.lng)) && s.lng !== null && s.lng !== '' ? Number(s.lng) : undefined,
     };
     if (rec.address || rec.lat !== undefined) mapped.push(rec); else noAddress.push(rec);
-  }
+  });
   return {mapped, noAddress};
+}
+
+// The PATH layer: every placed stop in visit order (date, then its place in the tracker list),
+// as [lat, lng] pairs. Stops without a real position are left out. Two stops in a row at the
+// same spot count once, so the line never has a zero-length step.
+export function stopPath(placed) {
+  const pts = placed
+    .map((s, i) => ({s, i}))
+    .filter(({s}) => Number.isFinite(s.lat) && Number.isFinite(s.lng))
+    .sort((a, b) => String(a.s.date ?? '').localeCompare(String(b.s.date ?? ''))
+      || (a.s.order ?? a.i) - (b.s.order ?? b.i))
+    .map(({s}) => [s.lat, s.lng]);
+  return pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]);
 }

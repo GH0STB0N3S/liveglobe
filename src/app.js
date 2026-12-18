@@ -6,15 +6,15 @@ import {crossesKentucky} from './kentucky.js?v=87';
 import {startStars} from './stars.js?v=87';
 import {createWeatherScreen} from './weather-screen.js?v=109';
 import {layers} from './layers/index.js?v=87';
-import {createGlobe, setLabelsForAltitude, GLOBE_ALTITUDE} from './globe.js?v=87';
+import {createGlobe, setLabelsForAltitude, GLOBE_ALTITUDE} from './globe.js?v=110';
 import {renderKeys, renderPanel} from './ui.js?v=87';
 import {fetchJSON} from './feed.js?v=87';
-import {createFlat} from './flat.js?v=87';
+import {createFlat} from './flat.js?v=110';
 import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=87';
 import {createRegion} from './region.js?v=87';
 import {KEY_DEFS, getKey, setKey} from './keys.js?v=87';
 import {lookupRoute, knownRoute} from './route.js?v=87';
-import {loadStops, placeStops, stopPoints, hasSavedKey, loadLastStops, saveLastStops} from './stops-layer.js?v=88';
+import {loadStops, placeStops, stopPoints, stopPath, hasSavedKey, loadLastStops, saveLastStops} from './stops-layer.js?v=110';
 import {warPoints} from './war-zones.js?v=88';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
@@ -750,7 +750,7 @@ for (const id of Object.keys(SHORT)) {
 }
 
 // Stop chips: LEADS and NOT INT. show or hide that zone; STOPS loads the list (asks for the password the first time).
-const STOP_CHIPS = [['stops-lead', 'LEADS', 'lead'], ['stops-no', 'NOT INT.', 'no'], ['stops-load', 'STOPS', null]];
+const STOP_CHIPS = [['stops-lead', 'LEADS', 'lead'], ['stops-no', 'NOT INT.', 'no'], ['stops-load', 'STOPS', null], ['stops-path', 'PATH', 'path']];
 for (const [id, text, zone] of STOP_CHIPS) {
   addChip(id, text, async () => {
     if (!zone) {
@@ -761,6 +761,13 @@ for (const [id, text, zone] of STOP_CHIPS) {
       }
       const pw = window.prompt('Lead Tracker password (saved on this phone after this)');
       if (pw) await refreshStops(pw, {announce: true});
+      return;
+    }
+    if (zone === 'path') {
+      pathOn = !pathOn;
+      try { localStorage.setItem('lg_stop_path', pathOn ? '1' : '0'); } catch { /* blocked: the choice lasts until reload */ }
+      chips.get(id).style.opacity = pathOn ? '' : '0.4';
+      drawAll();
       return;
     }
     stopZones[zone] = !stopZones[zone];
@@ -848,6 +855,19 @@ function saveScan(planePts) {
 
 // ---- Lead Tracker stops: zone chips (LEADS, NOT INT.) toggle them; STOPS loads them. See src/stops-layer.js ----
 const stopZones = {lead: true, no: true};
+// PATH chip: a line through the shown stops in visit order. Off until turned on; the choice is saved on this phone.
+let pathOn = false;
+try { pathOn = localStorage.getItem('lg_stop_path') === '1'; } catch { /* blocked: stays off */ }
+if (chips.get('stops-path')) chips.get('stops-path').style.opacity = pathOn ? '' : '0.4';
+let lastPathKey = '';
+function drawPath() {
+  const pts = pathOn ? stopPath(stopPlaced.filter((s) => stopZones[s.zone] ?? true)) : [];
+  const key = pts.join(';'); // drawAll runs every second while planes move: redraw the line only when it changes
+  if (key === lastPathKey) return;
+  lastPathKey = key;
+  globe?.setPath(pts);
+  flat?.setPath(pts);
+}
 let stopPlaced = [];
 // Shows the result in a sheet (not the error box, which hides repeats). announce: show the sheet.
 async function refreshStops(password, {announce = false} = {}) {
@@ -886,6 +906,7 @@ function drawAll(now = Date.now()) {
     });
   globe?.setData(points, lastPolygons);
   flat?.setData(points, lastPolygons);
+  drawPath();
 }
 // Show the last stops straight away (no waiting), then update quietly in the background, and about every hour.
 stopPlaced = loadLastStops();
