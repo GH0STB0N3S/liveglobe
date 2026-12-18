@@ -905,7 +905,7 @@ body.dock-open #place-search { top: auto; }
 #weather-screen, .wx-full { z-index: 2001; }
 
 /* Newspaper page (national news): one scrolling column, pictures link to the article. */
-#weather-screen .wx-paper-item { padding: 14px 0 18px; border-bottom: 0.5px solid rgba(255, 255, 255, 0.18); }
+#weather-screen .wx-paper-item { padding: 10px; margin-bottom: 12px; background: rgba(20, 18, 17, 0.6); border: 1px solid var(--mon-line); box-sizing: border-box; }
 #weather-screen .wx-paper-link { display: block; color: inherit; text-decoration: none; }
 #weather-screen .wx-paper-item .wx-news-pic { margin: 0 0 8px; }
 #weather-screen .wx-paper-item .wx-news-head { font-size: 19px; line-height: 1.25; }
