@@ -861,7 +861,14 @@ async function refreshStops(password, {announce = false} = {}) {
 
 function drawAll(now = Date.now()) {
   const stopPts = stopPoints(stopPlaced, {...stopZones, unsorted: true});
-  const points = [...lastOthers, ...stopPts, ...shownPlanes].map((p) => (p.kind === 'plane' ? projectPlane(p, now) : p));
+  const points = [...lastOthers, ...stopPts, ...shownPlanes]
+    .map((p) => (p.kind === 'plane' ? projectPlane(p, now) : p))
+    // A point with no real position would make the map throw and stop everything drawing, so it is skipped.
+    .filter((p) => {
+      const ok = Number.isFinite(p.lat) && Number.isFinite(p.lng);
+      if (!ok) console.warn('point skipped, no position:', p.kind, p.label ?? '');
+      return ok;
+    });
   globe?.setData(points, lastPolygons);
   flat?.setData(points, lastPolygons);
 }
