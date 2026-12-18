@@ -1,11 +1,11 @@
-// Satellite radar box on the weather page: satellites whose ground position is within 25 miles of the user.
+// Satellite radar box on the weather page: satellites whose ground position is within 100 miles of the user.
 // Positions come from the same orbit sets as the globe layer, worked out on the phone, so your position is never sent.
 // Tap a dot for details and a link to its Wikipedia page. When there is no picture, a category icon shows instead.
 import {radarPoint} from './radar-math.js?v=88';
 import {withinKm, wikiTitle, satCategory} from './sat-math.js?v=89';
 import {loadRecords, positionsAt} from './layers/satellites.js?v=88';
 
-const RANGE_MI = 25;
+const RANGE_MI = 100;
 const RANGE_KM = RANGE_MI * 1.609344;
 const RECOMPUTE_MS = 30_000;
 const HIT_PX = 10;
@@ -21,7 +21,7 @@ export function createSatRadar(host) {
   head.className = 'wx-planes-head';
   const title = document.createElement('div');
   title.className = 'wx-tile-title';
-  title.textContent = 'Satellites within 25 miles';
+  title.textContent = `Satellites within ${RANGE_MI} miles`;
   const refresh = document.createElement('button');
   refresh.type = 'button';
   refresh.className = 'wx-refresh';
@@ -218,7 +218,7 @@ export function createSatRadar(host) {
       const recs = await loadRecords();
       const all = await positionsAt(recs, new Date());
       inRange = all.filter((s) => withinKm(s.lat, s.lng, centre, RANGE_KM));
-      status.textContent = `${inRange.length} satellites within 25 miles · ${new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`;
+      status.textContent = `${inRange.length} satellites within ${RANGE_MI} miles · ${new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`;
       draw();
       if (!timer) timer = setInterval(load, RECOMPUTE_MS);
       if (selected) showInfo();
