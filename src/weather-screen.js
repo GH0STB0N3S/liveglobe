@@ -215,6 +215,17 @@ export function createWeatherScreen(root, {onGlobe}) {
     return pts;
   }
 
+  // Your spot on a Leaflet map: a marker at your coordinates, so it stays put on the map when the map is dragged.
+  function addYouMarker(mapObj) {
+    if (!window.L || !mapObj) return;
+    const icon = window.L.divIcon({
+      className: 'wx-you-wrap',
+      html: '<div class="wx-cross" style="position:relative;left:0;top:0;margin:0"></div>',
+      iconSize: [22, 22], iconAnchor: [11, 11],
+    });
+    window.L.marker([center.lat, center.lng], {icon, interactive: false, keyboard: false}).addTo(mapObj);
+  }
+
   function makeMap(container, interactive) {
     if (!window.L) return null;
     const m = window.L.map(container, {
@@ -307,7 +318,7 @@ export function createWeatherScreen(root, {onGlobe}) {
     if (!t.mapObj) {
       t.mapObj = makeMap(t.map, false);
       if (!t.mapObj) return;
-      t.map.append(el('div', 'wx-cross')); // marks your position
+      addYouMarker(t.mapObj); // marks your position on the map, so it moves with the map when you drag
       t.group = window.L.layerGroup().addTo(t.mapObj);
     }
     t.mapObj.setView([center.lat, center.lng], kind === 'rain' ? 6 : 7, {animate: false});
@@ -373,7 +384,7 @@ export function createWeatherScreen(root, {onGlobe}) {
     }
 
     const m = makeMap(mapEl, true);
-    mapEl.append(el('div', 'wx-cross')); // marks your position
+    addYouMarker(m); // marks your position on the map, so it moves with the map when you drag
     const group = window.L.layerGroup().addTo(m);
     m.setView([center.lat, center.lng], 6, {animate: false});
     m.invalidateSize();
