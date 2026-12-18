@@ -1,17 +1,17 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=71';
-import {crossesKentucky} from './kentucky.js?v=71';
-import {startStars} from './stars.js?v=71';
-import {createWeatherScreen} from './weather-screen.js?v=71';
-import {layers} from './layers/index.js?v=71';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=71';
-import {renderKeys, renderPanel} from './ui.js?v=71';
-import {fetchJSON} from './feed.js?v=71';
-import {createFlat} from './flat.js?v=71';
-import {createRegion} from './region.js?v=71';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=71';
-import {lookupRoute, knownRoute} from './route.js?v=71';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=72';
+import {crossesKentucky} from './kentucky.js?v=72';
+import {startStars} from './stars.js?v=72';
+import {createWeatherScreen} from './weather-screen.js?v=72';
+import {layers} from './layers/index.js?v=72';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=72';
+import {renderKeys, renderPanel} from './ui.js?v=72';
+import {fetchJSON} from './feed.js?v=72';
+import {createFlat} from './flat.js?v=72';
+import {createRegion} from './region.js?v=72';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=72';
+import {lookupRoute, knownRoute} from './route.js?v=72';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -21,9 +21,11 @@ const statusText = new Map(); // layer id -> last status line
 const SHORT = {planes: 'AIRCRAFT', quakes: 'QUAKES', alerts: 'ALERTS', iss: 'ISS', outages: 'OUTAGES'};
 
 // Each optional part starts on its own: if one fails, the rest still load.
+const shownProblems = new Set(); // each distinct message is shown once, not on every retry
 function problem(msg) {
   const box = document.getElementById('errbox');
-  if (box) {
+  if (box && !shownProblems.has(msg)) {
+    shownProblems.add(msg);
     box.hidden = false;
     box.textContent += msg + '\n';
   }
