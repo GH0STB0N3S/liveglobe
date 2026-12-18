@@ -865,3 +865,6 @@ body.globe-on #glayers-wrap { top: 45%; }
 .wx-full:has(.wx-news)::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.22) 3px, rgba(0,0,0,0) 4px); }
 .wx-full:has(.wx-news) .wx-story-full { min-height: 0; }
 .wx-full .wx-story-back { position: static; width: 100%; margin-top: 10px; padding: 12px; font-size: 14px; background: #fff; color: #000; border: 1px solid #000; text-align: center; }
+
+/* Dashboard | News tab bar moved down, into the gap below (v101). */
+#weather-screen .wx-tabs { margin-top: 96px; }
