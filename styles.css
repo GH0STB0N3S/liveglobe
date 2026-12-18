@@ -928,3 +928,8 @@ body.dock-open #place-search { top: auto; }
 
 /* The dashboard covers the layer's corner buttons and header; lift them above it, in black and white. */
 #my-world, #to-dash, #top { z-index: 2002; filter: grayscale(100%); }
+
+/* The mini globe in the my-world circle sits above the dashboard, in black and white. */
+#globe.mini { z-index: 2002; filter: grayscale(100%); }
+/* The key row stays hidden even though its own display rule is flex. */
+#weather-screen .wx-key-row[hidden] { display: none; }
