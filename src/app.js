@@ -1,10 +1,10 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {startLavaLamp} from './lava-lamp.js?v=87';
+import {startLavaLamp} from './lava-lamp.js?v=88';
 import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=87';
 import {crossesKentucky} from './kentucky.js?v=87';
 import {startStars} from './stars.js?v=87';
-import {createWeatherScreen} from './weather-screen.js?v=104';
+import {createWeatherScreen} from './weather-screen.js?v=105';
 import {layers} from './layers/index.js?v=87';
 import {createGlobe, setLabelsForAltitude, GLOBE_ALTITUDE} from './globe.js?v=87';
 import {renderKeys, renderPanel} from './ui.js?v=87';

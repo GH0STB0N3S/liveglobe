@@ -874,3 +874,15 @@ body.globe-on #glayers-wrap { top: 45%; }
 
 /* v104: photo under the headline on the story page, in black and white like the rest of the page. */
 .wx-news-pic { display: block; width: 100%; height: auto; max-height: 260px; object-fit: cover; margin: 10px 0; filter: grayscale(100%) contrast(1.1); border: 1px solid #000; }
+
+/* v105: one layout for the whole app, sized to the iPhone Air screen (393 x 852 points).
+   Frame and content run to the top and bottom edges; the safe-area insets only push text clear of the status bar and home bar.
+   No blur anywhere in the dashboard or the story page, so text is sharp. */
+#weather-screen, #weather-screen * , .wx-full, .wx-full * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#frame { top: 0; right: 0; bottom: 0; left: 0; border-width: 1px; }
+#weather-screen { padding: calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 92px); }
+#weather-screen .wx-tabs { margin-top: calc(env(safe-area-inset-top) + 10px); margin-bottom: 12px; }
+#weather-screen .wx-head { margin-top: 0; }
+#weather-screen .wx-tile, #weather-screen .wx-head { margin-bottom: 10px; }
+.wx-full { padding: calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 10px); }
+.wx-full .wx-story-back { margin-bottom: 0; }

@@ -8,7 +8,7 @@ import {fetchJSON} from './feed.js?v=87';
 import {savedNewsKey, saveNewsKey, newsdataUrl, newsdataStories} from './newsdata-news.js?v=104';
 import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=87';
 import {createPlaneRadar} from './plane-radar.js?v=87';
-import {startLavaLamp} from './lava-lamp.js?v=87';
+import {startLavaLamp} from './lava-lamp.js?v=88';
 import {minutesOf, clockLabel, sunFraction, skyState, skyPhrase} from './sun-math.js?v=87';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
@@ -119,8 +119,7 @@ export function createWeatherScreen(root, {onGlobe}) {
   share.type = 'button';
   share.hidden = true;
   const head = el('div', 'wx-head');
-  const lavaDbg = el('div', 'wx-lava-dbg', 'lava starting');
-  head.append(headTop, sunNow, sunBar, sunTimes, sky, share, lavaDbg); // lavaDbg: temporary readout
+  head.append(headTop, sunNow, sunBar, sunTimes, sky, share);
 
   // Conditions strip (static, live hour and the next four hours at your position)
   const condTile = el('div', 'wx-tile wx-cond');
@@ -184,7 +183,7 @@ export function createWeatherScreen(root, {onGlobe}) {
 
   root.prepend(lava); // one lava lamp behind every tile, under the glass
   root.append(tabs, weatherPane, newsPane);
-  startLavaLamp(lava, (line) => { if (lavaDbg.textContent !== line) lavaDbg.textContent = line; });
+  startLavaLamp(lava);
   setInterval(paintSun, 60 * 1000); // keeps the "now" marker and time current
 
   // Data kept after it loads.

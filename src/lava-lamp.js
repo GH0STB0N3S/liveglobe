@@ -20,7 +20,6 @@ export function startLavaLamp(canvas, report = () => {}) {
   let running = false;
   let frames = 0;
   let why = 'starting';
-  let lastReport = 0;
 
   function size() {
     const w = Math.max(1, Math.round(canvas.clientWidth / 2));
@@ -63,10 +62,6 @@ export function startLavaLamp(canvas, report = () => {}) {
       last = t;
       draw(t);
       frames++;
-    }
-    if (t - lastReport >= 1000) { // one line a second: running state and frame count
-      lastReport = t;
-      report(`lava ${running ? 'running' : 'paused'} · ${frames} frames · ${why}`);
     }
     raf = requestAnimationFrame(frame);
   }
