@@ -14,10 +14,13 @@ const END_HOLD_MS = 900; // pause after the last letter
 const FADE_MS = 600;
 
 export function showSplash() {
-  const wrap = document.createElement('div');
+  // index.html already paints a black #splash at the very start, so the intro fills that one.
+  const existing = document.getElementById('splash');
+  const wrap = existing || document.createElement('div');
   wrap.id = 'splash';
   wrap.setAttribute('role', 'dialog');
   wrap.setAttribute('aria-label', 'Tactical Tech Operations');
+  wrap.removeAttribute('aria-hidden');
 
   const stack = document.createElement('div');
   stack.className = 'splash-stack';
@@ -33,7 +36,7 @@ export function showSplash() {
     return rest;
   });
   wrap.append(stack);
-  document.body.append(wrap);
+  if (!existing) document.body.append(wrap);
 
   let timer = null;
   let done = false;
