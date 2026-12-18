@@ -826,3 +826,7 @@ body.globe-on #glayers-wrap { top: 45%; }
 .wx-news .wx-story-meta { font-style: italic; text-align: center; }
 .wx-news .wx-story-link { font-family: Georgia, serif; text-align: center; }
 .wx-news .wx-full-cap { text-align: center; font-style: italic; }
+
+/* ISS live video above the news (v89). */
+.wx-iss { margin-bottom: 12px; }
+.wx-iss-frame { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--mon-line); margin-top: 6px; background: #000; }
