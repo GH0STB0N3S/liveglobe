@@ -756,3 +756,21 @@ body.globe-on #glayers-wrap { display: flex; }
 #place-results { max-height: 40vh; overflow-y: auto; }
 #place-results:empty { display: none; }
 #place-results button { display: block; width: 100%; text-align: left; margin-top: 4px; padding: 8px 10px; background: rgba(0, 0, 0, 0.8); border: 1px solid var(--mon-line); color: var(--mon); font: 12px/1.3 "Share Tech Mono", ui-monospace, Menlo, monospace; }
+
+/* Framed checkered tiles (v80): cream corner brackets and an inner hairline frame on the glass tiles. */
+#weather-screen .wx-tile:not(.wx-planes), #weather-screen .wx-head, #weather-screen .wx-local {
+  position: relative;
+  box-shadow: inset 0 0 0 5px transparent, inset 0 0 0 6px rgba(243, 233, 210, 0.22);
+}
+#weather-screen .wx-tile:not(.wx-planes)::after, #weather-screen .wx-head::after, #weather-screen .wx-local::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background:
+    linear-gradient(var(--mon), var(--mon)) left top / 12px 2px no-repeat,
+    linear-gradient(var(--mon), var(--mon)) left top / 2px 12px no-repeat,
+    linear-gradient(var(--mon), var(--mon)) right top / 12px 2px no-repeat,
+    linear-gradient(var(--mon), var(--mon)) right top / 2px 12px no-repeat,
+    linear-gradient(var(--mon), var(--mon)) left bottom / 12px 2px no-repeat,
+    linear-gradient(var(--mon), var(--mon)) left bottom / 2px 12px no-repeat,
+    linear-gradient(var(--mon), var(--mon)) right bottom / 12px 2px no-repeat,
+    linear-gradient(var(--mon), var(--mon)) right bottom / 2px 12px no-repeat;
+}
