@@ -1,18 +1,18 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=82';
-import {crossesKentucky} from './kentucky.js?v=82';
-import {startStars} from './stars.js?v=82';
-import {createWeatherScreen} from './weather-screen.js?v=82';
-import {layers} from './layers/index.js?v=82';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=82';
-import {renderKeys, renderPanel} from './ui.js?v=82';
-import {fetchJSON} from './feed.js?v=82';
-import {createFlat} from './flat.js?v=82';
-import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=82';
-import {createRegion} from './region.js?v=82';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=82';
-import {lookupRoute, knownRoute} from './route.js?v=82';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=83';
+import {crossesKentucky} from './kentucky.js?v=83';
+import {startStars} from './stars.js?v=83';
+import {createWeatherScreen} from './weather-screen.js?v=83';
+import {layers} from './layers/index.js?v=83';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=83';
+import {renderKeys, renderPanel} from './ui.js?v=83';
+import {fetchJSON} from './feed.js?v=83';
+import {createFlat} from './flat.js?v=83';
+import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=83';
+import {createRegion} from './region.js?v=83';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=83';
+import {lookupRoute, knownRoute} from './route.js?v=83';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -447,7 +447,20 @@ placeInput.placeholder = 'search near you';
 placeInput.enterKeyHint = 'search';
 const placeList = document.createElement('div');
 placeList.id = 'place-results';
-placeBox.append(placeInput, placeList);
+// Category chips: each one fills the box and searches the same way Enter does.
+const chipRow = document.createElement('div');
+chipRow.id = 'place-chips';
+for (const word of ['Food', 'Gas', 'Coffee', 'Lodging']) {
+  const chip = document.createElement('button');
+  chip.type = 'button';
+  chip.textContent = word;
+  chip.addEventListener('click', () => {
+    placeInput.value = word;
+    searchPlaces(word);
+  });
+  chipRow.append(chip);
+}
+placeBox.append(placeInput, chipRow, placeList);
 document.body.append(placeBox);
 placeInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') searchPlaces(placeInput.value.trim());
@@ -561,6 +574,12 @@ function setPlaceVisible(visible) {
   const el = document.getElementById('place-search');
   if (el) el.hidden = !visible;
 }
+// The search dock also shows on the globe, not only the flat map (the globe is the view with the layers tab).
+function syncPlaceDock() {
+  setPlaceVisible(flatMode || document.body.classList.contains('globe-on'));
+}
+new MutationObserver(syncPlaceDock).observe(document.body, {attributes: true, attributeFilter: ['class']});
+syncPlaceDock();
 function leaveFlat() {
   if (!flatMode) return;
   flatMode = false;

@@ -750,7 +750,11 @@ body.globe-on #glayers-wrap { display: flex; }
 #nav-line[hidden] { display: none; }
 
 /* Place search over the flat map (app.js): one box, results below it. */
-#place-search { position: fixed; top: calc(60px + env(safe-area-inset-top)); left: 14px; right: 14px; z-index: 9; }
+#place-search { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom)); left: 14px; right: 14px; z-index: 9; display: flex; flex-direction: column; gap: 8px; }
+#place-chips { display: flex; gap: 6px; }
+#place-chips button { flex: 1; font: 12px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 0.06em; padding: 8px 0; color: var(--mon); background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.3); }
+/* Page pinch and double-tap zoom off: the globe and the flat map handle their own gestures. */
+html, body { touch-action: pan-x pan-y; }
 #place-search[hidden] { display: none; }
 #place-search input { width: 100%; box-sizing: border-box; padding: 8px 10px; background: rgba(0, 0, 0, 0.8); border: 1px solid var(--mon-line); color: var(--mon); font: 13px "Share Tech Mono", ui-monospace, Menlo, monospace; }
 #place-results { max-height: 40vh; overflow-y: auto; }
