@@ -871,3 +871,6 @@ body.globe-on #glayers-wrap { top: 45%; }
 
 /* v103: keep the last stories clear of the my world globe in the bottom-right corner. */
 #weather-screen .wx-stories { padding-bottom: 120px; }
+
+/* v104: photo under the headline on the story page, in black and white like the rest of the page. */
+.wx-news-pic { display: block; width: 100%; height: auto; max-height: 260px; object-fit: cover; margin: 10px 0; filter: grayscale(100%) contrast(1.1); border: 1px solid #000; }

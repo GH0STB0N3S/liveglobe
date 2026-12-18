@@ -5,7 +5,7 @@
 // RainViewer (no key) for the radar frames. Local news is fetched when you press its button.
 // Your position is used only for these requests and is not saved.
 import {fetchJSON} from './feed.js?v=87';
-import {savedNewsKey, saveNewsKey, newsdataUrl, newsdataStories} from './newsdata-news.js?v=103';
+import {savedNewsKey, saveNewsKey, newsdataUrl, newsdataStories} from './newsdata-news.js?v=104';
 import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=87';
 import {createPlaneRadar} from './plane-radar.js?v=87';
 import {startLavaLamp} from './lava-lamp.js?v=87';
@@ -476,12 +476,21 @@ export function createWeatherScreen(root, {onGlobe}) {
       el('div', 'wx-story-meta', `${story.outlets} outlet${story.outlets === 1 ? '' : 's'}`),
       el('div', 'wx-story-meta', `Covered by: ${story.domains.join(', ')}`),
     );
+    if (story.image) {
+      const pic = el('img', 'wx-news-pic');
+      pic.src = story.image;
+      pic.alt = '';
+      pic.loading = 'lazy';
+      pic.referrerPolicy = 'no-referrer';
+      pic.addEventListener('error', () => pic.remove());
+      body.insertBefore(pic, body.children[4] || null); // after the headline (mast, rule, dateline, headline)
+    }
     if (story.text) body.append(el('div', 'wx-story-text', story.text));
     const link = el('a', 'wx-story-link', `Read at ${story.domains[0] || 'the source'} ↗`);
     link.href = story.url || '#';
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    body.append(link, el('div', 'wx-full-cap', 'Summary and link come from NewsData.io. Full articles open on the source site.'));
+    body.append(link, el('div', 'wx-full-cap', 'Photo, summary and link come from NewsData.io. Full articles open on the source site.'));
     wrap.append(body, close);
     document.body.append(wrap);
     full = {wrap, map: null};

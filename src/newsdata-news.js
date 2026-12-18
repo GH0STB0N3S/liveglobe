@@ -39,8 +39,10 @@ export function newsdataStories(json) {
     const have = byTitle.get(key);
     if (have) {
       if (!have.domains.includes(host)) { have.domains.push(host); have.outlets += 1; }
+      if (!have.image && /^https:\/\//.test(r.image_url || '')) have.image = r.image_url;
       continue;
     }
+    const image = /^https:\/\//.test(r.image_url || '') ? r.image_url : '';
     byTitle.set(key, {
       title,
       outlets: 1,
@@ -48,6 +50,7 @@ export function newsdataStories(json) {
       url: r.link || '',
       seen,
       text,
+      image,
     });
   }
   return [...byTitle.values()];

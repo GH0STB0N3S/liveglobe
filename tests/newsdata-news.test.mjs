@@ -37,3 +37,10 @@ test('stories written in a non-Latin script are skipped', () => {
   assert.equal(stories.length, 1);
   assert.equal(stories[0].title, 'English story');
 });
+
+test('a story keeps its picture when the link is https, and drops other picture links', () => {
+  const [a] = newsdataStories({results: [{title: 'Picture story', link: 'https://p.example.com/1', image_url: 'https://img.example.com/x.jpg'}]});
+  assert.equal(a.image, 'https://img.example.com/x.jpg');
+  const [b] = newsdataStories({results: [{title: 'No picture', link: 'https://p.example.com/2', image_url: 'http://insecure.example.com/x.jpg'}]});
+  assert.equal(b.image, '');
+});
