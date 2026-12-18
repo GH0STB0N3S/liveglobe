@@ -868,3 +868,6 @@ body.globe-on #glayers-wrap { top: 45%; }
 
 /* Dashboard | News tab bar moved down, into the gap below (v101). */
 #weather-screen .wx-tabs { margin-top: 96px; }
+
+/* v103: keep the last stories clear of the my world globe in the bottom-right corner. */
+#weather-screen .wx-stories { padding-bottom: 120px; }

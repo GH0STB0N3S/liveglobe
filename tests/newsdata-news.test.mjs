@@ -18,3 +18,22 @@ test('replies become stories with a link and a short description', () => {
   assert.equal(stories[0].seen, '20261218');
   assert.equal(stories[0].text, 'Short text.');
 });
+
+test('the same story from two outlets is shown once with both counted', () => {
+  const stories = newsdataStories({results: [
+    {title: 'Same headline', link: 'https://a.example.com/1', pubDate: '2026-12-18 09:00:00', description: 'One.', source_id: 'a'},
+    {title: 'Same headline!', link: 'https://b.example.org/2', pubDate: '2026-12-18 10:00:00', description: 'Two.', source_id: 'b'},
+  ]});
+  assert.equal(stories.length, 1);
+  assert.equal(stories[0].outlets, 2);
+  assert.deepEqual(stories[0].domains, ['a.example.com', 'b.example.org']);
+});
+
+test('stories written in a non-Latin script are skipped', () => {
+  const stories = newsdataStories({results: [
+    {title: 'ସାବଧାନ! ମୋଟା ଅଙ୍କର', link: 'https://odia.example.in/x', description: 'ଟ୍ରାଫିକ', language: 'english'},
+    {title: 'English story', link: 'https://en.example.com/y', description: 'Plain text.', language: 'english'},
+  ]});
+  assert.equal(stories.length, 1);
+  assert.equal(stories[0].title, 'English story');
+});
