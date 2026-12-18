@@ -7,8 +7,8 @@
 import {fetchJSON} from './feed.js?v=87';
 import {savedNewsKey, saveNewsKey, newsdataUrl, newsdataStories} from './newsdata-news.js?v=104';
 import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=87';
-import {createPlaneRadar} from './plane-radar.js?v=89';
-import {createSatRadar} from './sat-radar.js?v=90';
+import {createPlaneRadar} from './plane-radar.js?v=90';
+import {createSatRadar} from './sat-radar.js?v=91';
 import {startLavaLamp} from './lava-lamp.js?v=88';
 import {minutesOf, clockLabel, sunFraction, skyState, skyPhrase} from './sun-math.js?v=87';
 

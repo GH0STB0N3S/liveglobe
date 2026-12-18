@@ -5,6 +5,7 @@
 import {fetchJSON} from './feed.js?v=87';
 import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=87';
 import {projectPlane} from './layers/planes.js?v=87';
+import {logDownload} from './download-log.js?v=88';
 
 const RANGE_NM = 25;
 const RANGE_KM = RANGE_NM * 1.852;
@@ -17,11 +18,17 @@ async function liveFiles(states) {
   const reqs = states.flatMap((st) => st.circles.map((c) =>
     fetch(`${LIVE}/lat/${c.lat}/lon/${c.lon}/dist/${c.nm}`, {headers: {Accept: 'application/json'}})
       .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        if (!r.ok) {
+          const err = new Error(`HTTP ${r.status}`);
+          err.status = r.status;
+          throw err;
+        }
         return r.json();
       })));
   const answers = await Promise.all(reqs);
-  return [{now: Math.floor(Date.now() / 1000), aircraft: answers.flatMap((j) => j.aircraft ?? [])}];
+  const aircraft = answers.flatMap((j) => j.aircraft ?? []);
+  logDownload({source: 'adsb.fi live', ok: true, detail: `${aircraft.length} aircraft from ${reqs.length} points`});
+  return [{now: Math.floor(Date.now() / 1000), aircraft}];
 }
 const TICK_MS = 1000;
 
@@ -266,10 +273,13 @@ export function createPlaneRadar(host) {
       let source = 'live';
       try {
         files = await liveFiles(table.states.filter((st) => abbrs.includes(st.abbr)));
-      } catch (e) {
+      } catch (err) {
+        logDownload({source: 'adsb.fi live', ok: false, status: err.status ?? null, detail: err.message});
         source = 'snapshot';
         const stamp = `?t=${Math.floor(Date.now() / 300_000)}`;
         files = await Promise.all(abbrs.map((a) => fetchJSON(`${RAW}/${a}.json${stamp}`).catch(() => null)));
+        const got = files.filter(Boolean).length;
+        logDownload({source: 'GitHub snapshot', ok: got > 0, detail: `${got} of ${abbrs.length} state files`});
       }
       const byHex = new Map();
       let newest = 0;

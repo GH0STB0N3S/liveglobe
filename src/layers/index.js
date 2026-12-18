@@ -5,6 +5,6 @@ import {iss} from './iss.js?v=87';
 import {outages} from './outages.js?v=87';
 
 import {alliances} from './alliances.js?v=111';
-import {satellites} from './satellites.js?v=88';
+import {satellites} from './satellites.js?v=89';
 
 export const layers = [quakes, alerts, iss, outages, alliances, satellites];

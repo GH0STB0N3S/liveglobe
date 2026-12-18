@@ -4,9 +4,10 @@ import {startLavaLamp} from './lava-lamp.js?v=88';
 import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=87';
 import {crossesKentucky} from './kentucky.js?v=87';
 import {startStars} from './stars.js?v=87';
-import {createWeatherScreen} from './weather-screen.js?v=116';
-import {layers} from './layers/index.js?v=113';
-import {loadLayerData} from './layers/satellites.js?v=88';
+import {createWeatherScreen} from './weather-screen.js?v=117';
+import {layers} from './layers/index.js?v=114';
+import {loadLayerData} from './layers/satellites.js?v=89';
+import {renderLog} from './download-log.js?v=88';
 import {createGlobe, setLabelsForAltitude, GLOBE_ALTITUDE} from './globe.js?v=115';
 import {renderKeys, renderPanel} from './ui.js?v=87';
 import {fetchJSON} from './feed.js?v=87';
@@ -277,6 +278,7 @@ bindCorner(dashBtn, goToDash);
 
 // Settings: the drawer with Zoom to me, the layers, keys and credits. Opened by a long press, closed by CLOSE.
 function openSettings() {
+  renderLog(document.getElementById('dlog'));
   stash.hidden = false;
   stash.classList.add('open');
 }
