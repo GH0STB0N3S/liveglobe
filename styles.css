@@ -407,7 +407,7 @@ input[type="checkbox"] {
 #region:empty { display: none; }
 
 /* ---- v9: one frame, one top bar, one readout bar, one popup style ---- */
-#frame { position: fixed; inset: 6px; border: 1px solid var(--mon-line); pointer-events: none; z-index: 6; }
+#frame { position: fixed; top: calc(6px + env(safe-area-inset-top)); right: 6px; bottom: calc(6px + env(safe-area-inset-bottom)); left: 6px; border: 1px solid var(--mon-line); pointer-events: none; z-index: 6; }
 #frame::before, #frame::after { content: ''; position: absolute; width: 14px; height: 14px; border: 2px solid var(--mon); }
 #frame::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
 #frame::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
@@ -465,7 +465,7 @@ button.row { cursor: pointer; }
 }
 
 /* The globe sits inside the frame, clear of the top bar and the bottom chips, so its edge stays visible. */
-#globe { top: 6px; bottom: 6px; left: 6px; right: 6px; } /* same box as the trim frame, so the globe reaches its edge */
+#globe { top: calc(6px + env(safe-area-inset-top)); bottom: calc(6px + env(safe-area-inset-bottom)); left: 6px; right: 6px; } /* same box as the trim frame, so the globe reaches its edge */
 
 /* Starfield behind everything; the globe and the zoom view sit on top of it. */
 #stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
