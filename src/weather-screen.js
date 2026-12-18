@@ -155,7 +155,6 @@ export function createWeatherScreen(root, {onGlobe}) {
     planeBox,
     makeTile('rain', 'Precipitation', 'wx-rain'),
     makeTile('wind', 'Wind', 'wx-wind'),
-    localBox,
   );
   weatherPane.append(head, grid);
 
@@ -468,6 +467,7 @@ export function createWeatherScreen(root, {onGlobe}) {
 
   // Local news: uses the position already found at start, so it does not ask again.
   async function refreshLocal(force = false) {
+    return; // local news is off: only world news is shown
     if (!center || localBusy) return;
     if (!force && localAt && Date.now() - localAt < NEWS_EVERY) return;
     localBusy = true;

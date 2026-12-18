@@ -15,6 +15,7 @@ import {createRegion} from './region.js?v=87';
 import {KEY_DEFS, getKey, setKey} from './keys.js?v=87';
 import {lookupRoute, knownRoute} from './route.js?v=87';
 import {loadStops, placeStops, stopPoints, hasSavedKey, loadLastStops, saveLastStops} from './stops-layer.js?v=88';
+import {warPoints} from './war-zones.js?v=88';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -862,7 +863,7 @@ async function refreshStops(password, {announce = false} = {}) {
 
 function drawAll(now = Date.now()) {
   const stopPts = stopPoints(stopPlaced, {...stopZones, unsorted: true});
-  const points = [...lastOthers, ...stopPts, ...shownPlanes]
+  const points = [...lastOthers, ...stopPts, ...warPoints(), ...shownPlanes]
     .map((p) => (p.kind === 'plane' ? projectPlane(p, now) : p))
     // A point with no real position would make the map throw and stop everything drawing, so it is skipped.
     .filter((p) => {
