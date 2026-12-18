@@ -25,7 +25,9 @@ test('parseTle skips broken blocks', () => {
 
 test('wikiTitle uses the alias for the ISS and the name otherwise', () => {
   assert.equal(wikiTitle(25544, 'ISS (ZARYA)'), 'International Space Station');
-  assert.equal(wikiTitle(44713, 'STARLINK-1007'), 'STARLINK-1007');
+  assert.equal(wikiTitle(44713, 'STARLINK-1007'), 'Starlink');
+  assert.equal(wikiTitle(12345, 'GPS BIIR-2'), 'Global Positioning System');
+  assert.equal(wikiTitle(99999, 'COSMOS 1408 DEB'), 'COSMOS 1408 DEB');
 });
 
 test('satCategory gives a backup icon by name', () => {

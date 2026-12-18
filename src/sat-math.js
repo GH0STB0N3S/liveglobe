@@ -23,8 +23,26 @@ const WIKI_TITLE = {
   48274: 'Tiangong space station',
 };
 
+// Individual satellites in a constellation have no article of their own, so they link to the constellation's article.
+const CONSTELLATION = [
+  [/^STARLINK/, 'Starlink'],
+  [/^ONEWEB/, 'OneWeb'],
+  [/^IRIDIUM/, 'Iridium satellite constellation'],
+  [/^GLOBALSTAR/, 'Globalstar'],
+  [/^ORBCOMM/, 'Orbcomm'],
+  [/^(GPS|NAVSTAR)/, 'Global Positioning System'],
+  [/^GLONASS/, 'GLONASS'],
+  [/^GALILEO/, 'Galileo (satellite navigation)'],
+  [/^BEIDOU/, 'BeiDou'],
+];
+
 export function wikiTitle(norad, name) {
-  return WIKI_TITLE[norad] ?? name.replace(/\s+/g, ' ').trim();
+  if (WIKI_TITLE[norad]) return WIKI_TITLE[norad];
+  const up = name.toUpperCase();
+  for (const [re, title] of CONSTELLATION) {
+    if (re.test(up)) return title;
+  }
+  return name.replace(/\s+/g, ' ').trim();
 }
 
 // A rough category from the name, used for the backup icon when no picture loads.
