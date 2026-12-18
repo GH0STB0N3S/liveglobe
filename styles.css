@@ -831,3 +831,7 @@ body.globe-on #glayers-wrap { top: 45%; }
 .wx-iss { margin-bottom: 12px; }
 .wx-iss-frame { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--mon-line); margin-top: 6px; background: #000; }
 .wx-iss-link { display: block; margin-top: 8px; padding: 14px; text-align: center; border: 1px solid var(--mon-line); color: var(--mon); text-decoration: underline; }
+.wx-key-row { display: flex; gap: 6px; margin-bottom: 10px; }
+.wx-key-input { flex: 1 1 auto; min-width: 0; padding: 8px; background: rgba(0,0,0,0.5); color: inherit; border: 1px solid var(--mon-line); }
+.wx-key-save { padding: 8px 12px; border: 1px solid var(--mon-line); background: transparent; color: inherit; }
+.wx-story-text { font-family: Georgia, serif; font-size: 16px; line-height: 1.5; margin-top: 8px; }
