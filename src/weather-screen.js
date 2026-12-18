@@ -333,10 +333,23 @@ export function createWeatherScreen(root, {onGlobe}) {
 
   // Rain tile: the last hour of radar frames, looping.
   function drawRadarFrame(t) {
-    if (!radarPast.length) return;
+    // Diagnostic: the caption reports the frame count and how the newest frame's tiles load.
+    if (!radarPast.length) {
+      t.caption.textContent = 'radar: 0 frames from the index';
+      return;
+    }
     t.radarLayers = t.radarLayers || [];
     for (const l of t.radarLayers) t.mapObj.removeLayer(l);
     t.radarLayers = radarPast.map((f) => window.L.tileLayer(`${radarHost}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, {maxZoom: 12, maxNativeZoom: 7, opacity: 0}).addTo(t.mapObj));
+    let loaded = 0;
+    let failed = 0;
+    const report = () => {
+      t.caption.textContent = `radar: ${radarPast.length} frames, tiles loaded ${loaded}, failed ${failed}`;
+    };
+    const newest = t.radarLayers[t.radarLayers.length - 1];
+    newest.on('tileload', () => { loaded += 1; report(); });
+    newest.on('tileerror', () => { failed += 1; report(); });
+    report();
     let frame = 0;
     clearInterval(t.loop);
     const show = () => {
