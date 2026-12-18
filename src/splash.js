@@ -36,6 +36,7 @@ export function showSplash() {
     return rest;
   });
   wrap.append(stack);
+  stack.style.visibility = 'hidden'; // shown once the Orbitron font has loaded, so no fallback font shows
   if (!existing) document.body.append(wrap);
 
   let timer = null;
@@ -70,9 +71,15 @@ export function showSplash() {
     }
   }
 
-  // Stacked letters in the middle, then the slide left, then the typing.
-  timer = setTimeout(() => {
-    stack.classList.add('splash-left');
-    timer = setTimeout(typeNext, SLIDE_MS);
-  }, HOLD_MS);
+  // Wait for the Orbitron font before anything shows, so the letters are never drawn in a fallback font.
+  // Then: stacked letters in the middle, the slide left, and the typing.
+  const fontReady = document.fonts?.load ? document.fonts.load('700 40px "Orbitron"').catch(() => {}) : Promise.resolve();
+  fontReady.then(() => {
+    if (done) return;
+    stack.style.visibility = '';
+    timer = setTimeout(() => {
+      stack.classList.add('splash-left');
+      timer = setTimeout(typeNext, SLIDE_MS);
+    }, HOLD_MS);
+  });
 }
