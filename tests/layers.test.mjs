@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {quakes} from '../src/layers/quakes.js';
-import {planes} from '../src/layers/planes.js';
+import {planes, projectPlane} from '../src/layers/planes.js';
 import {alerts} from '../src/layers/alerts.js';
 import {iss} from '../src/layers/iss.js';
 import {fetchJSON, FeedError} from '../src/feed.js';
@@ -130,4 +130,14 @@ test('crossesKentucky: inside the box, a known route over the state, and a headi
   assert.equal(crossesKentucky(plane(44, -85, 180, 450), null), true); // heading south into the state within the hour
   const route = {origin: {lat: 42, lng: -90}, destination: {lat: 34, lng: -80}};
   assert.equal(crossesKentucky(plane(42, -90, 0, 0), route), true); // known route crosses Kentucky
+});
+
+test('projectPlane: a plane moves along its track for up to six minutes after its fix', () => {
+  const fixAt = 1_000_000;
+  const p = {lat: 36.5, lng: -88.3, track: 90, fixAt, info: {speedKt: 500}};
+  const at4min = projectPlane(p, fixAt + 4 * 60_000);
+  assert.ok(at4min.lng > p.lng, 'moves east on a 90 degree track after 4 minutes');
+  const at6min = projectPlane(p, fixAt + 6 * 60_000);
+  const at9min = projectPlane(p, fixAt + 9 * 60_000);
+  assert.equal(at9min.lng, at6min.lng, 'stops guessing after six minutes');
 });

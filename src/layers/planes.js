@@ -1,12 +1,12 @@
 // Aircraft within a radius of a center point, from the adsb.lol community feed.
 // Personal, non-commercial use. No API key is needed today; the terms may change.
-import {clamp, toNumber} from '../util.js?v=66';
+import {clamp, toNumber} from '../util.js?v=67';
 
 const API = 'https://api.adsb.lol/v2';
 const FEET_TO_EARTH_RADII = 0.3048 / 6_371_000;
 const KNOT_TO_KM_PER_S = 1.852 / 3600;
 const EARTH_KM = 6371;
-const MAX_DEAD_RECKON_MS = 120_000; // stop guessing once the last fix is this old
+const MAX_DEAD_RECKON_MS = 360_000; // stop guessing once the last fix is this old (snapshots arrive every 5 min)
 const RAD = Math.PI / 180;
 
 // Moves a plane along its last reported track and ground speed, from its last fix.
