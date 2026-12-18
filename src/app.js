@@ -1,6 +1,7 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
 import {startLavaLamp} from './lava-lamp.js?v=88';
+import {showSplash} from './splash.js?v=88';
 import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=87';
 import {crossesKentucky} from './kentucky.js?v=87';
 import {startStars} from './stars.js?v=87';
@@ -301,6 +302,7 @@ glTab.addEventListener('click', () => {
   const bar = document.getElementById('place-toggle');
   if (bar) bar.textContent = open ? '▾' : '▸';
 });
+showSplash();
 createWeatherScreen(wxScreen, {onGlobe: goToGlobe}).start();
 // Start on the dashboard: the globe is already in its corner, with no animation on load.
 globeBox.style.transition = 'none';
