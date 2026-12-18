@@ -933,3 +933,7 @@ body.dock-open #place-search { top: auto; }
 #globe.mini { z-index: 2002; filter: grayscale(100%); }
 /* The key row stays hidden even though its own display rule is flex. */
 #weather-screen .wx-key-row[hidden] { display: none; }
+
+/* News page header: the gothic masthead is removed; the page title is larger and centred where it was. */
+#weather-screen .wx-pane .wx-news-mast { display: none; }
+#weather-screen .wx-pane > .wx-tile-title { font-size: 26px; text-align: center; margin: 14px 0 12px; }
