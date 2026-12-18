@@ -1,18 +1,18 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=83';
-import {crossesKentucky} from './kentucky.js?v=83';
-import {startStars} from './stars.js?v=83';
-import {createWeatherScreen} from './weather-screen.js?v=83';
-import {layers} from './layers/index.js?v=83';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=83';
-import {renderKeys, renderPanel} from './ui.js?v=83';
-import {fetchJSON} from './feed.js?v=83';
-import {createFlat} from './flat.js?v=83';
-import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=83';
-import {createRegion} from './region.js?v=83';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=83';
-import {lookupRoute, knownRoute} from './route.js?v=83';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=84';
+import {crossesKentucky} from './kentucky.js?v=84';
+import {startStars} from './stars.js?v=84';
+import {createWeatherScreen} from './weather-screen.js?v=84';
+import {layers} from './layers/index.js?v=84';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=84';
+import {renderKeys, renderPanel} from './ui.js?v=84';
+import {fetchJSON} from './feed.js?v=84';
+import {createFlat} from './flat.js?v=84';
+import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=84';
+import {createRegion} from './region.js?v=84';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=84';
+import {lookupRoute, knownRoute} from './route.js?v=84';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -460,7 +460,30 @@ for (const word of ['Food', 'Gas', 'Coffee', 'Lodging']) {
   });
   chipRow.append(chip);
 }
-placeBox.append(placeInput, chipRow, placeList);
+// Menu grid: the six buttons from the design, wired to what already exists.
+const menuGrid = document.createElement('div');
+menuGrid.id = 'dock-menu';
+const selectWeatherTab = (name) => {
+  // The dashboard opens with a slide, so the tab is picked after it lands.
+  goToDash();
+  setTimeout(() => wxScreen.querySelector(name === 'news' ? '.wx-tab:nth-child(2)' : '.wx-tab:nth-child(1)')?.click(), 700);
+};
+const menuButtons = [
+  ['Dashboard', '▦', () => goToDash()],
+  ['Planes', '✈', () => toggleLayer('planes')],
+  ['Layers', '▤', () => { const h = glTab.getAttribute('aria-expanded') !== 'true'; glTab.click(); return h; }],
+  ['Weather', '☁', () => selectWeatherTab('weather')],
+  ['News', '□', () => selectWeatherTab('news')],
+  ['Settings', '⚙', () => openSettings()],
+];
+for (const [label, icon, action] of menuButtons) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.innerHTML = `<i>${icon}</i>${label.toUpperCase()}`;
+  b.addEventListener('click', () => action());
+  menuGrid.append(b);
+}
+placeBox.append(placeInput, chipRow, menuGrid, placeList);
 document.body.append(placeBox);
 placeInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') searchPlaces(placeInput.value.trim());
