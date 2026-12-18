@@ -2,9 +2,9 @@
 // Reads the per-state aircraft files saved every 5 minutes (data branch), only for the states whose
 // coverage reaches the user. Planes within 25 miles are kept on the phone, so your position is never sent.
 // Between saves each dot moves along its last track and speed, redrawn once a second. Tap a dot for details.
-import {fetchJSON} from './feed.js?v=62';
-import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=62';
-import {projectPlane} from './layers/planes.js?v=62';
+import {fetchJSON} from './feed.js?v=63';
+import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=63';
+import {projectPlane} from './layers/planes.js?v=63';
 
 const RANGE_NM = 25;
 const RANGE_KM = RANGE_NM * 1.852;
@@ -145,27 +145,46 @@ export function createPlaneRadar(host) {
     link.append(img);
     const credit = document.createElement('div');
     credit.className = 'wx-plane-credit';
-    credit.textContent = `Photo: ${entry.by} · Planespotters.net`;
+    credit.textContent = entry.by === "Wikipedia" ? "Image: Wikipedia" : `Photo: ${entry.by} · Planespotters.net`;
     photo.replaceChildren(link, credit);
   }
-  function showPhoto(hex, type) {
-    if (!hex || hex === photoHex) { if (!hex) paintPhoto(type, null); return; }
-    photoHex = hex;
-    if (photoCache.has(hex)) { paintPhoto(type, photoCache.get(hex)); return; }
-    paintPhoto(type, null);
-    fetch(`https://api.planespotters.net/pub/photos/hex/${encodeURIComponent(hex)}`)
+  // First choice: the aircraft type's picture from its Wikipedia article (the same page the popup links to).
+  // Fallback: a Planespotters.net photo of this airframe. Both are loaded from their own URLs, not downloaded.
+  function wikiPhoto(code) {
+    return fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(code)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => (j && j.thumbnail ? {
+        src: j.thumbnail.source,
+        link: j.content_urls.desktop.page,
+        by: 'Wikipedia',
+      } : null));
+  }
+  function planespottersPhoto(hex) {
+    return fetch(`https://api.planespotters.net/pub/photos/hex/${encodeURIComponent(hex)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         const first = j && j.photos && j.photos[0];
-        const entry = first ? {
+        return first ? {
           src: (first.thumbnail_large || first.thumbnail).src,
           link: first.link,
           by: first.photographer,
         } : null;
-        photoCache.set(hex, entry);
-        if (photoHex === hex) paintPhoto(type, entry);
-      })
-      .catch(() => { photoCache.set(hex, null); if (photoHex === hex) paintPhoto(type, null); });
+      });
+  }
+  function showPhoto(hex, type) {
+    if (!hex) { paintPhoto(type, null); return; }
+    const key = `${type}|${hex}`;
+    if (key === photoHex) return;
+    photoHex = key;
+    if (photoCache.has(key)) { paintPhoto(type, photoCache.get(key)); return; }
+    paintPhoto(type, null);
+    wikiPhoto(type)
+      .catch(() => null)
+      .then((e) => e || planespottersPhoto(hex).catch(() => null))
+      .then((entry) => {
+        photoCache.set(key, entry);
+        if (photoHex === key) paintPhoto(type, entry);
+      });
   }
 
   function showInfo() {
