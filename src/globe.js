@@ -1,5 +1,5 @@
 // Wraps globe.gl. Only this module touches the library's global.
-import {escapeHtml} from './util.js?v=72';
+import {escapeHtml} from './util.js?v=73';
 
 // Outline icon per data kind (Tabler webfont, loaded in index.html).
 const KIND_ICON = {plane: 'ti-plane', quake: 'ti-wave-sine', alert: 'ti-alert-triangle', iss: 'ti-satellite', me: 'ti-current-location'};

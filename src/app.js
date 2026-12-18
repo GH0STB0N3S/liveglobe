@@ -1,17 +1,17 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=72';
-import {crossesKentucky} from './kentucky.js?v=72';
-import {startStars} from './stars.js?v=72';
-import {createWeatherScreen} from './weather-screen.js?v=72';
-import {layers} from './layers/index.js?v=72';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=72';
-import {renderKeys, renderPanel} from './ui.js?v=72';
-import {fetchJSON} from './feed.js?v=72';
-import {createFlat} from './flat.js?v=72';
-import {createRegion} from './region.js?v=72';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=72';
-import {lookupRoute, knownRoute} from './route.js?v=72';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=73';
+import {crossesKentucky} from './kentucky.js?v=73';
+import {startStars} from './stars.js?v=73';
+import {createWeatherScreen} from './weather-screen.js?v=73';
+import {layers} from './layers/index.js?v=73';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=73';
+import {renderKeys, renderPanel} from './ui.js?v=73';
+import {fetchJSON} from './feed.js?v=73';
+import {createFlat} from './flat.js?v=73';
+import {createRegion} from './region.js?v=73';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=73';
+import {lookupRoute, knownRoute} from './route.js?v=73';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -545,9 +545,26 @@ function bandOf(altitude) {
 }
 
 const ZONE_OF_BAND = {high: 'high', mid: 'mid', low: 'low'};
+// Line of sight: a plane counts only if it is within the radio horizon from your position.
+// Horizon in km is about 3.57 times the square root of the plane's height in metres.
+function kmBetween(a, b) {
+  const R = 6371;
+  const toRad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * toRad;
+  const dLng = (b.lng - a.lng) * toRad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * toRad) * Math.cos(b.lat * toRad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function inSight(p) {
+  if (!userPoint) return true; // no position yet: nothing to check against
+  const feet = p.info?.altitudeFt ?? 0;
+  const horizonKm = 3.57 * Math.sqrt(feet * 0.3048);
+  return kmBetween(userPoint, p) <= horizonKm;
+}
 function filterBand(band) {
-  if (band === 'far') return pickInteresting(lastPlanes, 10);
-  return lastPlanes.filter((p) => {
+  const sighted = lastPlanes.filter(inSight);
+  if (band === 'far') return pickInteresting(sighted, 10);
+  return sighted.filter((p) => {
     const feet = p.info?.altitudeFt ?? 0;
     if (feet <= 0 || zoneOf(feet) !== ZONE_OF_BAND[band]) return false;
     return band === 'high' || crossesKentucky(p, knownRoute(p.info.callsign));
