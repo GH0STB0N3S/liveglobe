@@ -268,7 +268,7 @@ export function createWeatherScreen(root, {onGlobe}) {
       attributionControl: false, zoomControl: interactive, dragging: interactive, scrollWheelZoom: interactive,
       doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: interactive,
     });
-    window.L.tileLayer(EOX_TILES, {maxZoom: 12}).addTo(m);
+    window.L.tileLayer(EOX_TILES, {maxZoom: 12, className: 'wx-base-tiles'}).addTo(m); // satellite base, shown in black and white
     return m;
   }
 

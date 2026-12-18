@@ -919,3 +919,6 @@ body.dock-open #place-search { top: auto; }
 #weather-screen .wx-paper-item .wx-news-head { color: #eee6d6; text-align: left; font-weight: 700; font-size: 19px; }
 #weather-screen .wx-paper-item .wx-story-text { color: #d8d0bf; font-size: 14px; line-height: 1.4; }
 #weather-screen .wx-paper-item .wx-news-pic { border: none; }
+
+/* Satellite base map: black and white. Radar tiles, forecast dots and the wind wash keep their colour. */
+#weather-screen .wx-base-tiles, .wx-full .wx-base-tiles, .wx-wind-map .wx-base-tiles { filter: grayscale(100%); }
