@@ -644,10 +644,12 @@ body.globe-on #glayers-wrap { display: flex; }
 
 /* Plane radar (v48): moving dots, tap a dot for its details. */
 .wx-radar { cursor: pointer; }
-.wx-plane-info { position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 8px 30px 8px 8px; font-size: 11px; line-height: 1.5; color: var(--mon); background: rgba(0, 0, 0, 0.88); border: 1px solid var(--mon-line); }
+.wx-radar-stage { position: relative; margin-top: 8px; }
+.wx-radar-stage .wx-radar { margin-top: 0; }
+.wx-plane-info { position: absolute; inset: 0; padding: 14px 40px 14px 14px; font-size: 13px; line-height: 1.6; color: #ffffff; background: rgba(0, 0, 0, 0.94); border: 1px solid #ffffff; overflow: hidden; }
 .wx-plane-info[hidden] { display: none; }
 .wx-plane-first { font-size: 12px; }
-.wx-plane-close { position: absolute; top: 4px; right: 6px; font-size: 16px; line-height: 1; color: var(--mon); background: none; border: 0; cursor: pointer; }
+.wx-plane-close { position: absolute; top: 6px; right: 8px; font-size: 20px; line-height: 1; color: var(--mon); background: none; border: 0; cursor: pointer; }
 
 /* Glass and grid (v49): light frost, the grid inlay visible on every weather box. Wind keeps its blue. */
 #weather-screen .wx-tile:not(.wx-wind), #weather-screen .wx-head, #weather-screen .wx-local {
