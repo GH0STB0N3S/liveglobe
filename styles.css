@@ -979,6 +979,15 @@ body.dock-open #place-search { top: auto; }
   left: 6vw;
   transform: translate(0, -50%);
 }
-.splash-rest {
-  color: var(--mon, #9fe6b5);
+.splash-stack span {
+  display: inline-block;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  /* TV scan lines inside the letters: bright lines with dark gaps */
+  background-image: repeating-linear-gradient(to bottom, #f0f0f0 0 0.07em, #3a3a3a 0.07em 0.14em);
+}
+.splash-stack .splash-rest {
+  background-image: repeating-linear-gradient(to bottom, #b8ffd0 0 0.07em, #1d4d2c 0.07em 0.14em);
 }
