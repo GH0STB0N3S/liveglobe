@@ -70,7 +70,10 @@ export async function placeStops(mapped, onUpdate = () => {}) {
     }
   }
   if (changed) saveGeoCache(cache);
-  return mapped.filter((s) => cache[s.address]);
+  // Copy each found position onto its stop, so the map gets a real lat and lng.
+  return mapped
+    .filter((s) => cache[s.address])
+    .map((s) => ({...s, lat: cache[s.address].lat, lng: cache[s.address].lng}));
 }
 
 // True when a key is already saved on this phone (so no password is needed).
