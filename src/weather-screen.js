@@ -161,14 +161,7 @@ export function createWeatherScreen(root, {onGlobe}) {
   // National news pane
   const natStatus = el('div', 'wx-local-status', 'most covered stories, last 24 hours');
   const natList = el('div', 'wx-stories');
-  // Live ISS video of Earth, above the news. The embed was unavailable, so this opens NASA's live page.
-  const issBox = el('div', 'wx-iss');
-  const issLink = el('a', 'wx-iss-link', 'Watch live from the ISS (NASA) ↗');
-  issLink.href = 'https://www.nasa.gov/live';
-  issLink.target = '_blank';
-  issLink.rel = 'noopener noreferrer';
-  issBox.append(el('div', 'wx-tile-title', 'Live from the ISS'), issLink);
-  newsPane.append(issBox, el('div', 'wx-tile-title', 'Top news, worldwide'), natStatus, natList);
+  newsPane.append(el('div', 'wx-tile-title', 'Top news, worldwide'), natStatus, natList);
 
   root.prepend(lava); // one lava lamp behind every tile, under the glass
   root.append(tabs, weatherPane, newsPane);
