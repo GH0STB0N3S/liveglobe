@@ -1,19 +1,19 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {startLavaLamp} from './lava-lamp.js?v=86';
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=86';
-import {crossesKentucky} from './kentucky.js?v=86';
-import {startStars} from './stars.js?v=86';
-import {createWeatherScreen} from './weather-screen.js?v=86';
-import {layers} from './layers/index.js?v=86';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=86';
-import {renderKeys, renderPanel} from './ui.js?v=86';
-import {fetchJSON} from './feed.js?v=86';
-import {createFlat} from './flat.js?v=86';
-import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=86';
-import {createRegion} from './region.js?v=86';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=86';
-import {lookupRoute, knownRoute} from './route.js?v=86';
+import {startLavaLamp} from './lava-lamp.js?v=87';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=87';
+import {crossesKentucky} from './kentucky.js?v=87';
+import {startStars} from './stars.js?v=87';
+import {createWeatherScreen} from './weather-screen.js?v=87';
+import {layers} from './layers/index.js?v=87';
+import {createGlobe, setLabelsForAltitude, GLOBE_ALTITUDE} from './globe.js?v=87';
+import {renderKeys, renderPanel} from './ui.js?v=87';
+import {fetchJSON} from './feed.js?v=87';
+import {createFlat} from './flat.js?v=87';
+import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=87';
+import {createRegion} from './region.js?v=87';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=87';
+import {lookupRoute, knownRoute} from './route.js?v=87';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -224,6 +224,9 @@ function goToGlobe() {
     wxScreen.classList.add('gone');
     globeBox.classList.remove('mini'); // the globe moves to the centre and grows to its full size
     document.body.classList.add('globe-on'); // shows the layers tab on the globe only
+    globe?.setSpin(false); // the full globe stays still
+    globe?.resetAltitude(0); // opens at the approved zoom (GLOBE_ALTITUDE)
+    locateQuiet(); // your crosshair, if location is allowed
   }, TIMING.peel);
   setTimeout(() => {
     worldBtn.classList.add('off');
@@ -239,6 +242,7 @@ function goToDash() {
   document.body.classList.remove('globe-on');
   aimGlobe();
   globeBox.classList.add('mini'); // the globe shrinks back into the corner
+  globe?.setSpin(true); // and spins there
   setTimeout(() => {
     wxScreen.classList.remove('gone');
     wxScreen.classList.add('unpeel'); // the dashboard opens back up from the corner
@@ -296,6 +300,7 @@ globeBox.classList.add('mini');
 setTimeout(() => {
   placeCorners();
   aimGlobe();
+  globe?.setSpin(true); // the Dashboard's small globe spins
   setTimeout(() => { globeBox.style.transition = ''; }, 50);
 }, 0);
 window.addEventListener('resize', () => {
@@ -351,6 +356,21 @@ locateBtn.addEventListener('click', () => {
     {enableHighAccuracy: false, timeout: 15000, maximumAge: 600000},
   );
 });
+
+// Opening the globe: find your spot without asking again or zooming in, so the crosshair shows where you are.
+// Quiet: if location is off or refused, nothing is shown and no message appears.
+function locateQuiet() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      userPoint = {lat: pos.coords.latitude, lng: pos.coords.longitude, alt: 0.01, r: 0.12, color: '#f3e9d2', kind: 'me', label: 'You are here', info: null};
+      startDriveWatch();
+      publish();
+    },
+    () => {},
+    {enableHighAccuracy: false, timeout: 15000, maximumAge: 600000},
+  );
+}
 
 // ---- Aircraft (planes): the whole country's 5-minute snapshots are fetched and merged on this
 // phone, then picked locally (line of sight from your spot). Your position is never sent.
@@ -620,7 +640,7 @@ function leaveFlat() {
   const c = flat?.center() ?? {lat: 0, lng: 0};
   flat?.hide();
   document.getElementById('globe').style.visibility = 'visible';
-  globe?.zoomTo(c.lat, c.lng, 2.5, 0);
+  globe?.zoomTo(c.lat, c.lng, GLOBE_ALTITUDE, 0);
   glitch(document.getElementById('globe'));
 }
 

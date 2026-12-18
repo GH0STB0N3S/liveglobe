@@ -407,7 +407,7 @@ input[type="checkbox"] {
 #region:empty { display: none; }
 
 /* ---- v9: one frame, one top bar, one readout bar, one popup style ---- */
-#frame { position: fixed; top: calc(6px + env(safe-area-inset-top)); right: 6px; bottom: calc(6px + env(safe-area-inset-bottom)); left: 6px; border: 1px solid var(--mon-line); pointer-events: none; z-index: 6; }
+#frame { position: fixed; top: calc(6px + env(safe-area-inset-top)); right: 6px; bottom: 6px; left: 6px; border: 1px solid var(--mon-line); pointer-events: none; z-index: 6; }
 #frame::before, #frame::after { content: ''; position: absolute; width: 14px; height: 14px; border: 2px solid var(--mon); }
 #frame::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
 #frame::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
@@ -465,7 +465,7 @@ button.row { cursor: pointer; }
 }
 
 /* The globe sits inside the frame, clear of the top bar and the bottom chips, so its edge stays visible. */
-#globe { top: calc(6px + env(safe-area-inset-top)); bottom: calc(6px + env(safe-area-inset-bottom)); left: 6px; right: 6px; } /* same box as the trim frame, so the globe reaches its edge */
+#globe { top: calc(6px + env(safe-area-inset-top)); bottom: 6px; left: 6px; right: 6px; } /* same box as the trim frame, so the globe reaches its edge */
 
 /* Starfield behind everything; the globe and the zoom view sit on top of it. */
 #stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
@@ -806,3 +806,13 @@ body:has(#stash.open) #place-search { display: none; }
 body.dock-open #glayers-wrap { left: auto; right: 0; top: 200px; transform: none; }
 body.dock-open #glayers-wrap::after { left: auto; right: 0; }
 body.globe-on #glayers-wrap { top: 45%; }
+
+/* ---- v87: your spot is a crosshair on the globe; disaster icons match on the flat map ---- */
+.me-cross { position: relative; width: 26px; height: 26px; margin: -13px; pointer-events: auto; cursor: pointer; }
+.me-cross span { position: absolute; display: block; }
+.me-ring { left: 2px; top: 2px; width: 22px; height: 22px; border: 1.5px solid #f3e9d2; border-radius: 50%; }
+.me-h { left: 0; top: 12.25px; width: 26px; height: 1.5px; background: #f3e9d2; }
+.me-v { left: 12.25px; top: 0; width: 1.5px; height: 26px; background: #f3e9d2; }
+.me-dot { left: 10.75px; top: 10.75px; width: 4.5px; height: 4.5px; border-radius: 50%; background: #f3e9d2; }
+.flat-icon-wrap { background: none; border: 0; }
+.flat-icon { color: #f3e9d2; font-size: 20px; line-height: 22px; display: block; text-align: center; text-shadow: 0 0 4px #000; }

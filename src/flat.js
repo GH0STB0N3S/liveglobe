@@ -1,9 +1,10 @@
 // Flat map shown when the globe is zoomed in. Satellite imagery (EOX Sentinel-2 cloudless)
 // with RainViewer radar on top. Layer points and alert shapes are drawn on it too.
 // Leaflet is loaded by a script tag in index.html.
-import {fetchJSON} from './feed.js?v=86';
-import {greatCircle} from './route.js?v=86';
-import {getKey} from './keys.js?v=86';
+import {fetchJSON} from './feed.js?v=87';
+import {greatCircle} from './route.js?v=87';
+import {getKey} from './keys.js?v=87';
+import {iconFor} from './globe.js?v=87';
 
 const EOX_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg';
 const EOX_ATTRIBUTION = 'Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024 & 2025)';
@@ -122,6 +123,17 @@ export function createFlat(container, {onExit, onProblem = () => {}, onMove = ()
             .on('click', () => onPointClick(p)).addTo(pointLayer);
           L.circleMarker([p.lat, p.lng], {radius: 3, color: '#f3e9d2', weight: 1, fillColor: '#f3e9d2', fillOpacity: 1})
             .on('click', () => onPointClick(p)).addTo(pointLayer);
+          continue;
+        }
+        if (!plane) {
+          // Disasters and other points: the same outline icon as on the globe, so they match in both views.
+          const icon = L.divIcon({
+            className: 'flat-icon-wrap',
+            html: `<i class="ti ${iconFor(p)} flat-icon" aria-hidden="true"></i>`,
+            iconSize: [22, 22],
+            iconAnchor: [11, 11],
+          });
+          L.marker([p.lat, p.lng], {icon}).on('click', () => onPointClick(p)).addTo(pointLayer);
           continue;
         }
         const colour = plane ? '#ffe066' : '#ffffff';

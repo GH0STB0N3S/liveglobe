@@ -1,11 +1,25 @@
 // Wraps globe.gl. Only this module touches the library's global.
-import {escapeHtml} from './util.js?v=86';
+import {escapeHtml} from './util.js?v=87';
 
 // Outline icon per data kind (Tabler webfont, loaded in index.html).
 const KIND_ICON = {plane: 'ti-plane', quake: 'ti-wave-sine', alert: 'ti-alert-triangle', iss: 'ti-satellite', me: 'ti-current-location'};
 
+// The same icon name for a point on the globe and on the flat map (shared so the two views match).
+export function iconFor(d) {
+  return d.icon ?? KIND_ICON[d.kind] ?? 'ti-circle-dot';
+}
+
 // One outline icon per map point. Aircraft are rotated to their heading; tapping opens the popup.
 function markerIcon(d, onPlaneClick, onPointClick) {
+  if (d.kind === 'me') {
+    // Your spot: a crosshair (ring, two cross lines and a centre dot), drawn in CSS (.me-cross).
+    const c = document.createElement('div');
+    c.className = 'me-cross';
+    c.setAttribute('aria-hidden', 'true');
+    c.innerHTML = '<span class="me-ring"></span><span class="me-h"></span><span class="me-v"></span><span class="me-dot"></span>';
+    c.addEventListener('click', (e) => { e.stopPropagation(); onPointClick(d); });
+    return c;
+  }
   if (d.kind !== 'plane') {
     const i = document.createElement('i');
     i.className = `ti ${d.icon ?? KIND_ICON[d.kind] ?? 'ti-circle-dot'} marker-icon`;
@@ -51,7 +65,9 @@ export function setLabelsForAltitude(container, altitude) {
   container.classList.toggle('labels-on', on);
 }
 
-const DEFAULT_ALTITUDE = 2.5;
+// The zoom the globe opens at (matches the approved size: the whole globe inside the frame).
+export const GLOBE_ALTITUDE = 5;
+const DEFAULT_ALTITUDE = GLOBE_ALTITUDE;
 
 export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = () => {}} = {}) {
   // globe.gl is loaded by a script tag in index.html and exposes one global.
@@ -105,6 +121,16 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
   return {
     zoomTo(lat, lng, altitude = 0.6, ms = 1200) {
       world.pointOfView({lat, lng, altitude}, ms);
+    },
+    // Turns the slow spin on (Dashboard's small globe) or off (full globe).
+    setSpin(on) {
+      controls.autoRotate = on;
+      controls.autoRotateSpeed = 1.2;
+    },
+    // Keeps the centre you are looking at, and returns the zoom to GLOBE_ALTITUDE.
+    resetAltitude(ms = 0) {
+      const p = world.pointOfView();
+      world.pointOfView({lat: p.lat, lng: p.lng, altitude: GLOBE_ALTITUDE}, ms);
     },
     onChange(cb) {
       controls.addEventListener('change', () => cb(world.pointOfView()));
