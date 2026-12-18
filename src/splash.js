@@ -1,8 +1,16 @@
-// Opening screen: TTO in large letters, then the words typed out left to right, stacked.
-// It sits over the app, lasts a few seconds, fades away, and a tap skips it.
-const LINES = ['TACTICAL', 'TECH', 'OPERATIONS'];
+// Opening screen: the letters T, T, O stacked in the middle. They slide left, and the rest of each word
+// types out to the right of its letter: TACTICAL, then TECH, then OPERATIONS, one row under the other.
+// A tap skips it. It fades away when the last word is in.
+const ROWS = [
+  {lead: 'T', rest: 'ACTICAL'},
+  {lead: 'T', rest: 'ECH'},
+  {lead: 'O', rest: 'PERATIONS'},
+];
+const HOLD_MS = 900; // pause on the stacked letters before they slide
+const SLIDE_MS = 800; // the slide to the left (matches the CSS transition)
 const CHAR_MS = 70; // time between letters
-const HOLD_MS = 900; // pause after the last word
+const ROW_PAUSE_MS = 210; // pause between words
+const END_HOLD_MS = 900; // pause after the last letter
 const FADE_MS = 600;
 
 export function showSplash() {
@@ -10,16 +18,21 @@ export function showSplash() {
   wrap.id = 'splash';
   wrap.setAttribute('role', 'dialog');
   wrap.setAttribute('aria-label', 'Tactical Tech Operations');
-  const mark = document.createElement('div');
-  mark.className = 'splash-mark';
-  mark.textContent = 'TTO';
-  wrap.append(mark);
-  const words = LINES.map(() => {
+
+  const stack = document.createElement('div');
+  stack.className = 'splash-stack';
+  const rests = ROWS.map((row) => {
     const line = document.createElement('div');
-    line.className = 'splash-line';
-    wrap.append(line);
-    return line;
+    line.className = 'splash-row';
+    const lead = document.createElement('span');
+    lead.textContent = row.lead;
+    const rest = document.createElement('span');
+    rest.className = 'splash-rest';
+    line.append(lead, rest);
+    stack.append(line);
+    return rest;
   });
+  wrap.append(stack);
   document.body.append(wrap);
 
   let timer = null;
@@ -33,23 +46,30 @@ export function showSplash() {
   }
   wrap.addEventListener('click', finish);
 
-  let line = 0;
+  // Row by row: type out the rest of the word one letter at a time.
+  let row = 0;
   let pos = 0;
-  function step() {
+  function typeNext() {
     if (done) return;
-    if (line >= LINES.length) {
-      timer = setTimeout(finish, HOLD_MS);
+    if (row >= ROWS.length) {
+      timer = setTimeout(finish, END_HOLD_MS);
       return;
     }
+    const word = ROWS[row].rest;
     pos += 1;
-    words[line].textContent = LINES[line].slice(0, pos);
-    if (pos >= LINES[line].length) {
-      line += 1;
+    rests[row].textContent = word.slice(0, pos);
+    if (pos >= word.length) {
+      row += 1;
       pos = 0;
-      timer = setTimeout(step, CHAR_MS * 3); // short pause between words
+      timer = setTimeout(typeNext, ROW_PAUSE_MS);
     } else {
-      timer = setTimeout(step, CHAR_MS);
+      timer = setTimeout(typeNext, CHAR_MS);
     }
   }
-  timer = setTimeout(step, 400); // the mark shows first, then the typing starts
+
+  // Stacked letters in the middle, then the slide left, then the typing.
+  timer = setTimeout(() => {
+    stack.classList.add('splash-left');
+    timer = setTimeout(typeNext, SLIDE_MS);
+  }, HOLD_MS);
 }
