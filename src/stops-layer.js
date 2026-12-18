@@ -112,7 +112,8 @@ export async function loadStops(password) {
 // ---- Points for the map: one record per placed stop, coloured by zone. ----
 export function stopPoints(placed, zoneOn) {
   return placed
-    .filter((s) => zoneOn[s.zone])
+    // Only stops with a real position go on the map; anything else is skipped, never drawn at (undefined, undefined).
+    .filter((s) => zoneOn[s.zone] && Number.isFinite(s.lat) && Number.isFinite(s.lng))
     .map((s) => ({
       kind: 'stop',
       lat: s.lat,

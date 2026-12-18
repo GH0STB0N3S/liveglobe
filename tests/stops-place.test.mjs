@@ -19,3 +19,13 @@ test('every placed stop carries a real lat and lng', async () => {
   assert.equal(placed[0].lat, 36.1);
   assert.equal(placed[0].lng, -88.2);
 });
+
+test('stops without a real position are never handed to the map', async () => {
+  const {stopPoints} = await import('../src/stops-layer.js');
+  const pts = stopPoints([
+    {name: 'Good', zone: 'lead', lat: 36.1, lng: -88.2},
+    {name: 'Bad', zone: 'lead', lat: undefined, lng: undefined},
+    {name: 'Half', zone: 'no', lat: 36.1},
+  ], {lead: true, no: true});
+  assert.deepEqual(pts.map((p) => p.label), ['Good']);
+});
