@@ -925,3 +925,6 @@ body.dock-open #place-search { top: auto; }
 
 /* Wind map gets the same white frame as the precipitation map. */
 .wx-wind .wx-map { border: 1px solid var(--mon-line); }
+
+/* The dashboard covers the layer's corner buttons and header; lift them above it, in black and white. */
+#my-world, #to-dash, #top { z-index: 2002; filter: grayscale(100%); }

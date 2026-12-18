@@ -214,7 +214,7 @@ export function createWeatherScreen(root, {onGlobe}) {
     loadNational(true);
   });
   keyRow.append(keyInput, keySave);
-  keyRow.hidden = !!savedNewsKey();
+  keyRow.hidden = true; // the key box is hidden; the saved key still feeds the news
   newsPane.append(keyRow, el('div', 'wx-tile-title', 'Top news, worldwide'), natStatus, natList);
 
   root.prepend(lava); // one lava lamp behind every tile, under the glass
@@ -627,7 +627,7 @@ export function createWeatherScreen(root, {onGlobe}) {
       }
       const json = await fetchJSON(newsdataUrl(key));
       renderNewspaper(natList, newsdataStories(json), 'No stories found.');
-      natStatus.textContent = 'top stories, NewsData.io (up to 12 hours behind)';
+      natStatus.textContent = '';
       nationalAt = Date.now();
     } catch (err) {
       natStatus.textContent = `news: ${err.message}`;
