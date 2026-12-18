@@ -6,7 +6,6 @@
 // Your position is used only for these requests and is not saved.
 import {fetchJSON} from './feed.js?v=87';
 import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=87';
-import {currentEventsUrl, parseCurrentEvents} from './wiki-news.js?v=93';
 import {createPlaneRadar} from './plane-radar.js?v=87';
 import {startLavaLamp} from './lava-lamp.js?v=87';
 import {minutesOf, clockLabel, sunFraction, skyState, skyPhrase} from './sun-math.js?v=87';
@@ -462,7 +461,7 @@ export function createWeatherScreen(root, {onGlobe}) {
     link.href = story.url || '#';
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    body.append(link, el('div', 'wx-full-cap', 'Text and links come from Wikipedia\'s current events page (CC BY-SA). Pictures are not shown.'));
+    body.append(link, el('div', 'wx-full-cap', 'Headlines and links come from GDELT (open, worldwide). Pictures are not shown.'));
     wrap.append(close, body);
     document.body.append(wrap);
     full = {wrap, map: null};
@@ -489,17 +488,6 @@ export function createWeatherScreen(root, {onGlobe}) {
     } finally {
       localBusy = false;
     }
-  }
-
-  // World news: today's Wikipedia current-events page (or yesterday's if today's is not up yet).
-  async function wikiDayItems() {
-    for (const offset of [0, 1]) {
-      const day = new Date(Date.now() - offset * 86400000);
-      const json = await fetchJSON(currentEventsUrl(day));
-      const items = parseCurrentEvents(json?.parse?.text || '');
-      if (items.length) return items;
-    }
-    throw new Error('no current events page found');
   }
 
   // National news: most covered stories in the last day, at most once an hour.
@@ -531,14 +519,9 @@ export function createWeatherScreen(root, {onGlobe}) {
     natBusy = true;
     natStatus.textContent = 'loading…';
     try {
-      const items = await wikiDayItems();
-      const stories = items.slice(0, 12).map((it) => {
-        let host = 'Wikipedia';
-        try { if (it.url) host = new URL(it.url).hostname.replace(/^www\./, ''); } catch { /* keep Wikipedia */ }
-        return {title: it.text.slice(0, 240), outlets: 1, domains: [host], url: it.url, seen: null};
-      });
-      renderStories(natList, stories, 'No stories found.', openStory);
-      natStatus.textContent = 'from Wikipedia current events (CC BY-SA)';
+      const news = await gdeltJSON(gdeltUrl(NATIONAL, 1, 100));
+      renderStories(natList, clusterStories(news.articles, {limit: 5}), 'No stories found.', openStory);
+      natStatus.textContent = 'most covered stories, last 24 hours';
       nationalAt = Date.now();
     } catch (err) {
       natStatus.textContent = `news: ${err.message}`;
