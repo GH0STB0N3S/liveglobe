@@ -1015,24 +1015,3 @@ body.dock-open #place-search { top: auto; }
 .splash-stack .splash-rest {
   background-image: repeating-linear-gradient(to bottom, #b8ffd0 0 0.07em, #1d4d2c 0.07em 0.14em);
 }
-
-/* Weather screen top: no bounce past the top or bottom, and the Dashboard / News tabs stay pinned at the top. */
-#weather-screen {
-  overscroll-behavior: none;
-}
-#weather-screen .wx-tabs {
-  position: sticky;
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
-  z-index: 4;
-  background-color: #050505;
-}
-#weather-screen .wx-tabs::before {
-  content: "";
-  position: absolute;
-  left: -14px;
-  right: -14px;
-  top: calc(-1 * (env(safe-area-inset-top, 0px) + 12px) - 64px);
-  height: calc(env(safe-area-inset-top, 0px) + 12px + 64px);
-  background: #050505;
-  pointer-events: none;
-}
