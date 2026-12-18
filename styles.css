@@ -790,3 +790,6 @@ html, body { touch-action: pan-x pan-y; }
 body.globe-on #glayers-wrap::after { content: ''; position: absolute; left: 0; top: 100%; width: 1px; height: 60vh; background: var(--mon-line); pointer-events: none; }
 /* Dock hides while Settings is open, so the drawer is not covered (v84). */
 body:has(#stash.open) #place-search { display: none; }
+/* Layers tab sits above the dock; the dock hides while the layers panel is open (v85). */
+body.globe-on #glayers-wrap { top: 45%; }
+body:has(#glayers:not([hidden])) #place-search { display: none; }
