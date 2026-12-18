@@ -1,0 +1,55 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readStopList, sortStops, zoneOf, addressOf} from '../src/stops.js';
+
+const page = (list) => `<html><script>const DATA = ${JSON.stringify(list)};</script></html>`;
+
+// Made-up stops only: no real business names, addresses or phone numbers in this public repo.
+const stops = [
+  {tab: 'Testville', company: 'Example Shop A', cid: '1', address: '100 Test St', city: 'Testville', state: 'KY', zip: '00000', phone: '000-000-0000', interest: 'Y', date: '2026-01-01', heat: 'hot', note: 'quote', photos: [{id: 'p1', cap: '', date: ''}]},
+  {tab: 'Testville', company: 'Example Shop B', cid: '2', address: '200 Test St', city: 'Testville', state: 'KY', zip: '00000', interest: 'N', date: '2026-01-02'},
+  {tab: 'Testville', company: 'Example Shop C', cid: '3', address: '', interest: '', date: '2026-01-03'},
+  {tab: 'Testville', company: 'Example Shop D', cid: '4', address: 'NO ADDRESS', city: 'Testville', state: 'KY', interest: 'Y', date: '2026-01-04'},
+];
+
+test('reads the stop list from the page', () => {
+  const list = readStopList(page(stops));
+  assert.equal(list.length, 4);
+  assert.equal(list[0].company, 'Example Shop A');
+});
+
+test('a page with no stop list is refused', () => {
+  assert.throws(() => readStopList('<html>nothing</html>'), /not found/);
+});
+
+test('interest Y is a lead, N is not interested, blank is unsorted', () => {
+  assert.equal(zoneOf({interest: 'Y'}), 'lead');
+  assert.equal(zoneOf({interest: 'N'}), 'no');
+  assert.equal(zoneOf({interest: ''}), 'unsorted');
+});
+
+test('the address is built from street, city, state and zip', () => {
+  assert.equal(addressOf(stops[0]), '100 Test St, Testville, KY, 00000');
+});
+
+test('stops with no usable address are kept apart, not placed', () => {
+  const {mapped, noAddress} = sortStops(readStopList(page(stops)));
+  assert.equal(mapped.length, 2);
+  assert.equal(noAddress.length, 2);
+  assert.deepEqual(noAddress.map((s) => s.name).sort(), ['Example Shop C', 'Example Shop D']);
+});
+
+test('phone, contact and email are never kept on the map records', () => {
+  const {mapped} = sortStops(readStopList(page(stops)));
+  for (const rec of mapped) {
+    assert.equal('phone' in rec, false);
+    assert.equal('email' in rec, false);
+    assert.equal('contact' in rec, false);
+  }
+});
+
+test('heat is kept when the stop has one', () => {
+  const {mapped} = sortStops(readStopList(page(stops)));
+  assert.equal(mapped.find((s) => s.name === 'Example Shop A').heat, 'hot');
+  assert.equal(mapped.find((s) => s.name === 'Example Shop B').heat, null);
+});
