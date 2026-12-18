@@ -644,7 +644,59 @@ function setPlaceVisible(visible) {
 function syncPlaceDock() {
   setPlaceVisible(document.body.classList.contains('globe-on'));
 }
-new MutationObserver(syncPlaceDock).observe(document.body, {attributes: true, attributeFilter: ['class']});
+// Swipe the search bar sideways to tuck it away. A tab on the right edge brings it back.
+let barTucked = false;
+let barDrag = null;
+const barTab = document.createElement('button');
+barTab.id = 'place-tab';
+barTab.type = 'button';
+barTab.textContent = 'SEARCH';
+barTab.hidden = true;
+document.body.append(barTab);
+function updateBarTab() {
+  barTab.hidden = !(barTucked && document.body.classList.contains('globe-on'));
+}
+barTab.addEventListener('click', () => {
+  barTucked = false;
+  placeBox.style.transform = '';
+  updateBarTab();
+});
+placeBox.addEventListener('pointerdown', (e) => {
+  if (barTucked || e.target === placeInput) return; // text entry keeps its own touch
+  barDrag = {id: e.pointerId, x: e.clientX, dx: 0, moved: false};
+});
+placeBox.addEventListener('pointermove', (e) => {
+  if (!barDrag || e.pointerId !== barDrag.id) return;
+  const dx = e.clientX - barDrag.x;
+  if (!barDrag.moved) {
+    if (Math.abs(dx) < 8) return; // a tap, not a swipe
+    barDrag.moved = true;
+    placeBox.setPointerCapture(e.pointerId);
+    placeBox.style.transition = 'none';
+  }
+  barDrag.dx = dx;
+  placeBox.style.transform = `translateX(${dx}px)`;
+});
+function endBarDrag(e) {
+  if (!barDrag || e.pointerId !== barDrag.id) return;
+  const {dx, moved} = barDrag;
+  barDrag = null;
+  if (!moved) return;
+  placeBox.style.transition = '';
+  if (Math.abs(dx) > window.innerWidth * 0.35) {
+    barTucked = true;
+    placeBox.style.transform = `translateX(${Math.sign(dx) * (window.innerWidth + 40)}px)`;
+  } else {
+    placeBox.style.transform = '';
+  }
+  updateBarTab();
+}
+placeBox.addEventListener('pointerup', endBarDrag);
+placeBox.addEventListener('pointercancel', endBarDrag);
+new MutationObserver(() => {
+  syncPlaceDock();
+  updateBarTab();
+}).observe(document.body, {attributes: true, attributeFilter: ['class']});
 syncPlaceDock();
 function leaveFlat() {
   if (!flatMode) return;

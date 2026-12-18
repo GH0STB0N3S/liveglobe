@@ -942,3 +942,9 @@ body.dock-open #place-search { top: auto; }
 .grey-screen { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .flat-base { filter: grayscale(100%); }
 #top, #to-dash, #glayers-wrap, #place-search, #stash, #sheet, #errbox, #my-world { filter: grayscale(100%); }
+
+/* Search bar: 16px text stops iPhone Safari zooming the page when the box is tapped; the bar slides sideways on a swipe. */
+#place-search input { font-size: 16px; }
+#place-search { transition: transform 0.25s ease; touch-action: pan-y; }
+#place-tab { position: fixed; right: 0; bottom: calc(40px + env(safe-area-inset-bottom)); z-index: 10; writing-mode: vertical-rl; padding: 12px 6px; background: rgba(0, 0, 0, 0.8); border: 1px solid var(--mon-line); color: var(--mon); font: 11px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 0.1em; }
+#place-tab[hidden] { display: none; }
