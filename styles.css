@@ -856,3 +856,8 @@ body.globe-on #glayers-wrap { top: 45%; }
 /* Gothic title font for the story page masthead (v98). */
 @font-face { font-family: "UnifrakturMaguntia"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/unifraktur-400.woff2) format("woff2"); }
 .wx-news-mast { font-family: "UnifrakturMaguntia", "Playfair Display", Georgia, serif; font-size: 26px; letter-spacing: 0; text-transform: none; text-align: center; line-height: 1.1; }
+
+/* Story page as tested: slightly darker grey around the paper, TV lines over the story (v99). */
+.wx-full:has(.wx-news) { background: #e4e4e4; }
+.wx-news { position: relative; }
+.wx-news::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.22) 3px, rgba(0,0,0,0) 4px); }
