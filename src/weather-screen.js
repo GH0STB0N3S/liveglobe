@@ -492,16 +492,41 @@ export function createWeatherScreen(root, {onGlobe}) {
 
   // National news: most covered stories in the last day, at most once an hour.
   let nationalAt = 0;
+  // The news feed answers a too-fast request with plain text, not JSON. So: one request at a time,
+  // and one retry after a pause if it says to slow down. Any other failure shows the real reply.
+  let natBusy = false;
+  async function gdeltJSON(url) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const res = await fetch(url, {headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(20000)});
+      const text = await res.text();
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      try {
+        return JSON.parse(text);
+      } catch {
+        if (attempt === 0 && /limit|too many|once every|5 seconds/i.test(text)) {
+          natStatus.textContent = 'news feed asked us to wait, retrying…';
+          await new Promise((r) => setTimeout(r, 6000));
+          continue;
+        }
+        throw new Error(`feed said: ${text.slice(0, 90).trim()}`);
+      }
+    }
+    throw new Error('feed kept refusing');
+  }
   async function loadNational(force = false) {
+    if (natBusy) return;
     if (!force && nationalAt && Date.now() - nationalAt < NEWS_EVERY) return;
+    natBusy = true;
     natStatus.textContent = 'loading…';
     try {
-      const news = await fetchJSON(gdeltUrl(NATIONAL, 1, 250));
+      const news = await gdeltJSON(gdeltUrl(NATIONAL, 1, 100));
       renderStories(natList, clusterStories(news.articles, {limit: 5}), 'No stories found.', openStory);
       natStatus.textContent = 'most covered stories, last 24 hours';
       nationalAt = Date.now();
     } catch (err) {
       natStatus.textContent = `news: ${err.message}`;
+    } finally {
+      natBusy = false;
     }
   }
 
