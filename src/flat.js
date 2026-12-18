@@ -1,11 +1,16 @@
 // Flat map shown when the globe is zoomed in. Satellite imagery (EOX Sentinel-2 cloudless)
 // with RainViewer radar on top. Layer points and alert shapes are drawn on it too.
 // Leaflet is loaded by a script tag in index.html.
-import {fetchJSON} from './feed.js?v=68';
-import {greatCircle} from './route.js?v=68';
+import {fetchJSON} from './feed.js?v=69';
+import {greatCircle} from './route.js?v=69';
+import {getKey} from './keys.js?v=69';
 
 const EOX_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg';
 const EOX_ATTRIBUTION = 'Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024 & 2025)';
+// Street map from zoom 13 up, when a CARTO key is saved in Settings. Without the key the map stops at zoom 12 as before.
+const CARTO_TILES = 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
+const CARTO_ATTRIBUTION = '© OpenStreetMap contributors, © CARTO';
+const STREET_FROM_ZOOM = 13;
 const RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
 const RADAR_ATTRIBUTION = 'Radar: RainViewer.com (personal and educational use)';
 const MIN_ZOOM = 2;
@@ -15,14 +20,21 @@ export function createFlat(container, {onExit, onProblem = () => {}, onMove = ()
   const L = window.L;
   if (!L) throw new Error('Leaflet did not load');
 
+  const cartoKey = getKey('carto');
   const map = L.map(container, {
     zoomControl: false,
     attributionControl: false,
     minZoom: MIN_ZOOM,
-    maxZoom: 12,
+    maxZoom: cartoKey ? 20 : 12,
     worldCopyJump: true,
   });
   const tiles = L.tileLayer(EOX_TILES, {maxZoom: 12, attribution: EOX_ATTRIBUTION}).addTo(map);
+  // Leaflet hides the satellite layer above zoom 12, so the street map shows there.
+  if (cartoKey) {
+    L.tileLayer(`${CARTO_TILES}?key=${encodeURIComponent(cartoKey)}`, {
+      minZoom: STREET_FROM_ZOOM, maxZoom: 20, attribution: CARTO_ATTRIBUTION,
+    }).addTo(map);
+  }
 
   let reported = false;
   tiles.on('tileerror', (e) => {

@@ -5,6 +5,7 @@ const PREFIX = 'liveglobe.key.';
 
 export const KEY_DEFS = [
   {id: 'cloudflare', label: 'Cloudflare API token (Radar outages)'},
+  {id: 'carto', label: 'CARTO basemap key (street map past zoom 12)'},
 ];
 
 export function getKey(id) {
