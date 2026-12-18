@@ -896,3 +896,7 @@ body.globe-on #glayers-wrap { top: 45%; }
 #place-toggle { flex: none; width: 52px; font: 16px "Share Tech Mono", ui-monospace, Menlo, monospace; color: var(--mon); background: rgba(0, 0, 0, 0.6); border: 1px solid var(--mon-line); cursor: pointer; }
 body:not(.dock-open) #place-search > :not(#place-row):not(canvas) { display: none !important; }
 body.dock-open #place-search { top: auto; }
+
+/* v108: the Close button on the wind, precipitation and temperature full screens sat under the status bar (top: 14px).
+   It now sits below the safe area, on top of the map. */
+.wx-full .wx-full-close { top: calc(env(safe-area-inset-top) + 10px); right: 12px; z-index: 2; }
