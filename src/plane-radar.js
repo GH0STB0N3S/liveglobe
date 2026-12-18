@@ -2,9 +2,9 @@
 // Reads the per-state aircraft files saved every 5 minutes (data branch), only for the states whose
 // coverage reaches the user. Planes within 25 miles are kept on the phone, so your position is never sent.
 // Between saves each dot moves along its last track and speed, redrawn once a second. Tap a dot for details.
-import {fetchJSON} from './feed.js?v=60';
-import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=60';
-import {projectPlane} from './layers/planes.js?v=60';
+import {fetchJSON} from './feed.js?v=61';
+import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=61';
+import {projectPlane} from './layers/planes.js?v=61';
 
 const RANGE_NM = 25;
 const RANGE_KM = RANGE_NM * 1.852;
@@ -47,7 +47,9 @@ export function createPlaneRadar(host) {
   infoClose.className = 'wx-plane-close';
   infoClose.setAttribute('aria-label', 'Close plane details');
   infoClose.textContent = '×';
-  info.append(infoBody, infoClose);
+  const photo = document.createElement('div');
+  photo.className = 'wx-plane-photo';
+  info.append(photo, infoBody, infoClose);
   const stage = document.createElement('div');
   stage.className = 'wx-radar-stage';
   stage.append(canvas, info);
@@ -107,6 +109,8 @@ export function createPlaneRadar(host) {
     const p = planes.find((x) => keyOf(x) === selectedKey);
     if (!p) { selectedKey = null; info.hidden = true; return; }
     const lines = infoLines(p, Date.now(), REFRESH_MIN_S);
+    const type = p.info.type || 'unknown type';
+    photo.textContent = `photo: ${type}`;
     infoBody.replaceChildren(...lines.map((text, n) => {
       const d = document.createElement('div');
       if (n === 0) d.className = 'wx-plane-first';

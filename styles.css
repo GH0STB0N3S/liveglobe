@@ -646,9 +646,11 @@ body.globe-on #glayers-wrap { display: flex; }
 .wx-radar { cursor: pointer; }
 .wx-radar-stage { position: relative; margin-top: 8px; }
 .wx-radar-stage .wx-radar { margin-top: 0; }
-.wx-plane-info { position: absolute; inset: 0; padding: 14px 40px 14px 14px; font-size: 13px; line-height: 1.6; color: #ffffff; background: rgba(0, 0, 0, 0.94); border: 1px solid #ffffff; overflow: hidden; }
+.wx-plane-info { position: absolute; inset: 0; padding: 12px 36px 12px 12px; display: flex; gap: 10px; align-items: flex-start; font-size: 11px; line-height: 1.45; color: #ffffff; background: rgba(0, 0, 0, 0.94); border: 1px solid #ffffff; overflow: hidden; }
 .wx-plane-info[hidden] { display: none; }
 .wx-plane-first { font-size: 12px; }
+.wx-plane-info > div:nth-child(2) { flex: 1; min-width: 0; }
+.wx-plane-photo { flex: 0 0 118px; height: 150px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 10px; color: #ffffff; border: 1px dashed #ffffff; padding: 6px; }
 .wx-plane-close { position: absolute; top: 6px; right: 8px; font-size: 20px; line-height: 1; color: var(--mon); background: none; border: 0; cursor: pointer; }
 
 /* Glass and grid (v49): light frost, the grid inlay visible on every weather box. Wind keeps its blue. */
