@@ -1,18 +1,19 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=85';
-import {crossesKentucky} from './kentucky.js?v=85';
-import {startStars} from './stars.js?v=85';
-import {createWeatherScreen} from './weather-screen.js?v=85';
-import {layers} from './layers/index.js?v=85';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=85';
-import {renderKeys, renderPanel} from './ui.js?v=85';
-import {fetchJSON} from './feed.js?v=85';
-import {createFlat} from './flat.js?v=85';
-import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=85';
-import {createRegion} from './region.js?v=85';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=85';
-import {lookupRoute, knownRoute} from './route.js?v=85';
+import {startLavaLamp} from './lava-lamp.js?v=86';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=86';
+import {crossesKentucky} from './kentucky.js?v=86';
+import {startStars} from './stars.js?v=86';
+import {createWeatherScreen} from './weather-screen.js?v=86';
+import {layers} from './layers/index.js?v=86';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=86';
+import {renderKeys, renderPanel} from './ui.js?v=86';
+import {fetchJSON} from './feed.js?v=86';
+import {createFlat} from './flat.js?v=86';
+import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=86';
+import {createRegion} from './region.js?v=86';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=86';
+import {lookupRoute, knownRoute} from './route.js?v=86';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -281,11 +282,12 @@ document.getElementById('settings-close').addEventListener('click', closeSetting
 // Layers tab on the globe: tap to open the layer squares, tap again to close.
 const glTab = document.getElementById('glayers-tab');
 const glPanel = document.getElementById('glayers');
+// The arrow tab is the one toggle: it opens and closes the search sheet (search, chips, layers, menu).
 glTab.addEventListener('click', () => {
-  const open = glPanel.hidden;
-  glPanel.hidden = !open;
+  const open = !document.body.classList.contains('dock-open');
+  document.body.classList.toggle('dock-open', open);
   glTab.setAttribute('aria-expanded', String(open));
-  glTab.textContent = open ? '◂' : '▸';
+  glTab.textContent = open ? '‹' : '›';
 });
 createWeatherScreen(wxScreen, {onGlobe: goToGlobe}).start();
 // Start on the dashboard: the globe is already in its corner, with no animation on load.
@@ -471,7 +473,7 @@ const selectWeatherTab = (name) => {
 const menuButtons = [
   ['Dashboard', '▦', () => goToDash()],
   ['Planes', '✈', () => toggleLayer('planes')],
-  ['Layers', '▤', () => { const h = glTab.getAttribute('aria-expanded') !== 'true'; glTab.click(); return h; }],
+  ['Layers', '▤', () => { glPanel.hidden = !glPanel.hidden; }],
   ['Weather', '☁', () => selectWeatherTab('weather')],
   ['News', '□', () => selectWeatherTab('news')],
   ['Settings', '⚙', () => openSettings()],
@@ -484,6 +486,14 @@ for (const [label, icon, action] of menuButtons) {
   menuGrid.append(b);
 }
 placeBox.append(placeInput, chipRow, menuGrid, placeList);
+// The layer buttons live in the sheet, between the chips and the menu. The sheet's lava lamp sits behind it.
+placeBox.insertBefore(glPanel, menuGrid);
+glPanel.hidden = true;
+const dockLava = document.createElement('canvas');
+dockLava.className = 'wx-lava';
+dockLava.setAttribute('aria-hidden', 'true');
+placeBox.prepend(dockLava);
+startLavaLamp(dockLava, () => {});
 document.body.append(placeBox);
 placeInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') searchPlaces(placeInput.value.trim());
@@ -597,9 +607,9 @@ function setPlaceVisible(visible) {
   const el = document.getElementById('place-search');
   if (el) el.hidden = !visible;
 }
-// The search dock also shows on the globe, not only the flat map (the globe is the view with the layers tab).
+// The sheet shows when the arrow tab opens it, and on the flat map.
 function syncPlaceDock() {
-  setPlaceVisible(flatMode || document.body.classList.contains('globe-on'));
+  setPlaceVisible(flatMode || document.body.classList.contains('dock-open'));
 }
 new MutationObserver(syncPlaceDock).observe(document.body, {attributes: true, attributeFilter: ['class']});
 syncPlaceDock();
