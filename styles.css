@@ -816,3 +816,13 @@ body.globe-on #glayers-wrap { top: 45%; }
 .me-dot { left: 10.75px; top: 10.75px; width: 4.5px; height: 4.5px; border-radius: 50%; background: #f3e9d2; }
 .flat-icon-wrap { background: none; border: 0; }
 .flat-icon { color: #f3e9d2; font-size: 20px; line-height: 22px; display: block; text-align: center; text-shadow: 0 0 4px #000; }
+
+/* Newspaper look for story pages (v88): serif type, masthead, double rule, column text. */
+.wx-news { font-family: Georgia, "Times New Roman", serif; color: #f3e9d2; background: rgba(12, 10, 8, 0.82); padding: 16px 18px; border-top: 4px double #f3e9d2; }
+.wx-news-mast { font-size: 13px; letter-spacing: 0.3em; text-transform: uppercase; text-align: center; }
+.wx-news-rule { border-top: 3px double #f3e9d2; margin: 8px 0 6px; }
+.wx-news-dateline { font-size: 11px; font-style: italic; text-align: center; opacity: 0.8; }
+.wx-news-head { font-size: 26px; font-weight: 700; line-height: 1.15; text-align: center; margin: 10px 0; }
+.wx-news .wx-story-meta { font-style: italic; text-align: center; }
+.wx-news .wx-story-link { font-family: Georgia, serif; text-align: center; }
+.wx-news .wx-full-cap { text-align: center; font-style: italic; }

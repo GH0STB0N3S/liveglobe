@@ -447,11 +447,13 @@ export function createWeatherScreen(root, {onGlobe}) {
     const close = el('button', 'wx-full-close', 'Close');
     close.type = 'button';
     close.addEventListener('click', closeFull);
-    const body = el('div', 'wx-story-full');
+    const body = el('div', 'wx-story-full wx-news');
     const when = story.seen ? `${story.seen.slice(0, 4)}-${story.seen.slice(4, 6)}-${story.seen.slice(6, 8)}` : '';
     body.append(
-      el('div', 'wx-full-title', 'Story'),
-      el('div', 'wx-story-full-head', story.title),
+      el('div', 'wx-news-mast', 'Top news'),
+      el('div', 'wx-news-rule'),
+      el('div', 'wx-news-dateline', when || 'Recent'),
+      el('div', 'wx-story-full-head wx-news-head', story.title),
       el('div', 'wx-story-meta', `${story.outlets} outlet${story.outlets === 1 ? '' : 's'}${when ? ` · ${when}` : ''}`),
       el('div', 'wx-story-meta', `Covered by: ${story.domains.join(', ')}`),
     );
