@@ -341,7 +341,6 @@ locateBtn.addEventListener('click', () => {
       if (flat) {
         if (!flatMode) {
           flatMode = true;
-          setPlaceVisible(true);
           document.getElementById('globe').style.visibility = 'hidden';
           glitch(flatEl);
         }
@@ -615,7 +614,6 @@ function glitch(el) {
 }
 
 function enterFlat(pov) {
-  setPlaceVisible(true);
   if (!flat) return;
   flatMode = true;
   document.getElementById('globe').style.visibility = 'hidden';
@@ -628,16 +626,15 @@ function setPlaceVisible(visible) {
   const el = document.getElementById('place-search');
   if (el) el.hidden = !visible;
 }
-// The sheet shows when the arrow tab opens it, and on the flat map.
+// The sheet shows only when the arrow tab opens it (never on its own, e.g. on the flat map).
 function syncPlaceDock() {
-  setPlaceVisible(flatMode || document.body.classList.contains('dock-open'));
+  setPlaceVisible(document.body.classList.contains('dock-open'));
 }
 new MutationObserver(syncPlaceDock).observe(document.body, {attributes: true, attributeFilter: ['class']});
 syncPlaceDock();
 function leaveFlat() {
   if (!flatMode) return;
   flatMode = false;
-  setPlaceVisible(false);
   const c = flat?.center() ?? {lat: 0, lng: 0};
   flat?.hide();
   document.getElementById('globe').style.visibility = 'visible';
@@ -840,16 +837,22 @@ const stopZones = {lead: true, no: true};
 let stopPlaced = [];
 // Shows the result in a sheet (not the error box, which hides repeats). announce: show the sheet.
 async function refreshStops(password, {announce = false} = {}) {
+  const chip = chips.get('stops-load');
+  const show = (text) => { if (chip) chip.textContent = text; };
+  show('STOPS…');
   try {
     const sorted = await loadStops(password || undefined);
-    if (!sorted) return false; // no saved key yet
+    if (!sorted) { show('STOPS'); return false; } // no saved key yet
+    show(`STOPS ${sorted.mapped.length}`);
     stopPlaced = await placeStops(sorted.mapped, () => drawAll());
+    show(`STOPS ${stopPlaced.length}`);
     drawAll();
     if (announce) {
       openSheet('STOPS', [note(`${sorted.mapped.length} stops with an address (${stopPlaced.length} placed so far). ${sorted.noAddress.length} have no address and stay off the map.`)]);
     }
     return true;
   } catch (err) {
+    show('STOPS !');
     if (announce) openSheet('STOPS', [note(`Could not load stops: ${err.message}`)]);
     else problem(`stops: ${err.message}`);
     return false;

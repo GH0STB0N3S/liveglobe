@@ -84,7 +84,9 @@ export async function hasSavedKey() {
 
 // ---- Load: from the saved key if there is one, otherwise from the password the user types. ----
 export async function loadStops(password) {
-  const page = await (await fetch(PAGE_URL, {cache: 'no-store'})).text();
+  const res = await fetch(PAGE_URL, {cache: 'no-store', signal: AbortSignal.timeout(20000)});
+  if (!res.ok) throw new Error(`could not fetch the tracker page (HTTP ${res.status})`);
+  const page = await res.text();
   const blobs = readPageBlobs(page);
   let html;
   if (password) {
