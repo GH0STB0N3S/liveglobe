@@ -818,13 +818,13 @@ body.globe-on #glayers-wrap { top: 45%; }
 .flat-icon { color: #f3e9d2; font-size: 20px; line-height: 22px; display: block; text-align: center; text-shadow: 0 0 4px #000; }
 
 /* Newspaper look for story pages (v88): serif type, masthead, double rule, column text. */
-.wx-news { font-family: Georgia, "Times New Roman", serif; color: #f3e9d2; background: rgba(12, 10, 8, 0.82); padding: 16px 18px; border-top: 4px double #f3e9d2; }
+.wx-news { font-family: Georgia, "Times New Roman", serif; color: #000; background: #fff; padding: 16px 18px; border-top: 4px double #000; }
 .wx-news-mast { font-size: 13px; letter-spacing: 0.3em; text-transform: uppercase; text-align: center; }
-.wx-news-rule { border-top: 3px double #f3e9d2; margin: 8px 0 6px; }
+.wx-news-rule { border-top: 3px double #000; margin: 8px 0 6px; }
 .wx-news-dateline { font-size: 11px; font-style: italic; text-align: center; opacity: 0.8; }
 .wx-news-head { font-size: 26px; font-weight: 700; line-height: 1.15; text-align: center; margin: 10px 0; }
 .wx-news .wx-story-meta { font-style: italic; text-align: center; }
-.wx-news .wx-story-link { font-family: Georgia, serif; text-align: center; }
+.wx-news .wx-story-link { font-family: Georgia, serif; text-align: center; color: #000; }
 .wx-news .wx-full-cap { text-align: center; font-style: italic; }
 
 /* ISS live video above the news (v89). */
