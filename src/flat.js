@@ -1,9 +1,9 @@
 // Flat map shown when the globe is zoomed in. Satellite imagery (EOX Sentinel-2 cloudless)
 // with RainViewer radar on top. Layer points and alert shapes are drawn on it too.
 // Leaflet is loaded by a script tag in index.html.
-import {fetchJSON} from './feed.js?v=74';
-import {greatCircle} from './route.js?v=74';
-import {getKey} from './keys.js?v=74';
+import {fetchJSON} from './feed.js?v=75';
+import {greatCircle} from './route.js?v=75';
+import {getKey} from './keys.js?v=75';
 
 const EOX_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg';
 const EOX_ATTRIBUTION = 'Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024 & 2025)';
@@ -16,7 +16,7 @@ const RADAR_ATTRIBUTION = 'Radar: RainViewer.com (personal and educational use)'
 const MIN_ZOOM = 2;
 const RADAR_REFRESH = 5 * 60_000;
 
-export function createFlat(container, {onExit, onProblem = () => {}, onMove = () => {}, onPointClick = () => {}}) {
+export function createFlat(container, {onExit, onProblem = () => {}, onMove = () => {}, onPointClick = () => {}, onMapClick = () => {}}) {
   const L = window.L;
   if (!L) throw new Error('Leaflet did not load');
 
@@ -65,6 +65,8 @@ export function createFlat(container, {onExit, onProblem = () => {}, onMove = ()
   const pointLayer = L.layerGroup().addTo(map);
   const shapeLayer = L.layerGroup().addTo(map);
   const arcLayer = L.layerGroup().addTo(map);
+  const routeLayer = L.layerGroup().addTo(map);
+  map.on('click', (e) => onMapClick(e.latlng.lat, e.latlng.lng));
 
   let active = false;
   map.on('zoomend', () => {
@@ -90,6 +92,17 @@ export function createFlat(container, {onExit, onProblem = () => {}, onMove = ()
     center() {
       const c = map.getCenter();
       return {lat: c.lat, lng: c.lng};
+    },
+    // Route line: rainbow segments from navigate.js. Pass [] to clear.
+    setRoute(segments) {
+      routeLayer.clearLayers();
+      for (const seg of segments) {
+        L.polyline(seg.points, {color: seg.color, weight: 6, opacity: seg.opacity}).addTo(routeLayer);
+      }
+    },
+    // Keeps the map on your position at a zoom the map allows (12 without a CARTO key, up to 20 with one).
+    follow(lat, lng, zoom) {
+      map.setView([lat, lng], Math.min(zoom, map.getMaxZoom()), {animate: true});
     },
     setArcs(arcs) {
       arcLayer.clearLayers();

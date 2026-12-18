@@ -744,3 +744,7 @@ body.globe-on #glayers-wrap { display: flex; }
 
 /* Plane silhouette (last-choice picture) */
 .wx-plane-silhouette { width: 100%; height: auto; display: block; }
+
+/* Turn-by-turn line (navigate.js, app.js): shows the next turn and its lanes; tap to stop. */
+#nav-line { position: fixed; top: calc(60px + env(safe-area-inset-top)); left: 14px; right: 14px; z-index: 9; padding: 8px 10px; background: rgba(0, 0, 0, 0.8); border: 1px solid var(--mon-line); color: var(--mon); font: 12px/1.4 "Share Tech Mono", ui-monospace, Menlo, monospace; }
+#nav-line[hidden] { display: none; }

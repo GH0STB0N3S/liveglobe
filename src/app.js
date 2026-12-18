@@ -1,17 +1,18 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=74';
-import {crossesKentucky} from './kentucky.js?v=74';
-import {startStars} from './stars.js?v=74';
-import {createWeatherScreen} from './weather-screen.js?v=74';
-import {layers} from './layers/index.js?v=74';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=74';
-import {renderKeys, renderPanel} from './ui.js?v=74';
-import {fetchJSON} from './feed.js?v=74';
-import {createFlat} from './flat.js?v=74';
-import {createRegion} from './region.js?v=74';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=74';
-import {lookupRoute, knownRoute} from './route.js?v=74';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=75';
+import {crossesKentucky} from './kentucky.js?v=75';
+import {startStars} from './stars.js?v=75';
+import {createWeatherScreen} from './weather-screen.js?v=75';
+import {layers} from './layers/index.js?v=75';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=75';
+import {renderKeys, renderPanel} from './ui.js?v=75';
+import {fetchJSON} from './feed.js?v=75';
+import {createFlat} from './flat.js?v=75';
+import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=75';
+import {createRegion} from './region.js?v=75';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=75';
+import {lookupRoute, knownRoute} from './route.js?v=75';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -382,7 +383,70 @@ const flat = tryInit('zoom view', () => createFlat(flatEl, {
   onProblem: problem,
   onPointClick: openPoint,
   onMove: (lat, lng, zoom) => region.update(lat, lng, zoom >= 6 ? 1 : 0),
+  onMapClick: (lat, lng) => askRoute(lat, lng),
 }));
+
+// ---- Turn-by-turn route (navigate.js). A tap on the flat map asks first, because the route
+// request sends your position to the routing server. Tap the line at the top to stop.
+let nav = null; // {route, index, watch, lastText}
+const navLine = document.createElement('div');
+navLine.id = 'nav-line';
+navLine.hidden = true;
+navLine.title = 'Tap to stop the route';
+document.body.append(navLine);
+navLine.addEventListener('click', () => stopNav());
+
+function askRoute(lat, lng) {
+  if (nav || !flatMode) return;
+  if (!window.confirm('Route here? Your position is sent to the public routing server (router.project-osrm.org) and logged there.')) return;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const from = {lat: pos.coords.latitude, lng: pos.coords.longitude};
+      fetchRoute(from, {lat, lng})
+        .then((route) => {
+          nav = {route, index: 0, watch: null, lastText: ''};
+          navLine.hidden = false;
+          navLine.textContent = `route ${(route.distance / 1609.34).toFixed(1)} mi · ${Math.round(route.duration / 60)} min`;
+          flat.setRoute(rainbowSegments(route.path, 0));
+          nav.watch = navigator.geolocation.watchPosition(
+            (p) => updateNav({lat: p.coords.latitude, lng: p.coords.longitude}),
+            (err) => problem(`location: ${err.message}`),
+            {enableHighAccuracy: true, maximumAge: 5000},
+          );
+          updateNav(from);
+        })
+        .catch((err) => problem(`route: ${err.message}`));
+    },
+    (err) => problem(`location: ${err?.message || 'unavailable'}`),
+    {enableHighAccuracy: false, timeout: 15000, maximumAge: 60000},
+  );
+}
+
+function updateNav(pos) {
+  if (!nav) return;
+  const {route} = nav;
+  const doneAt = nearestIndex(route.path, pos);
+  const n = nextStep(route.steps, pos, nav.index);
+  nav.index = n.index;
+  flat.setRoute(rainbowSegments(route.path, doneAt));
+  flat.follow(pos.lat, pos.lng, navZoomFor(n.metres));
+  const arrived = n.step.text.startsWith('Arrive') && n.metres < ARRIVE_M;
+  const text = arrived
+    ? 'Arrived. Tap to close.'
+    : `${n.step.text} in ${Math.round(n.metres * 3.28084)} ft · lanes ${lanesText(n.step.lanes)}`;
+  if (text !== nav.lastText) { // only write the line when it changes
+    nav.lastText = text;
+    navLine.textContent = text;
+  }
+}
+
+function stopNav() {
+  if (!nav) return;
+  if (nav.watch !== null) navigator.geolocation.clearWatch(nav.watch);
+  nav = null;
+  flat.setRoute([]);
+  navLine.hidden = true;
+}
 
 // Zoom from globe altitude to a Leaflet zoom level (about 3 to 12).
 function zoomFor(altitude) {
