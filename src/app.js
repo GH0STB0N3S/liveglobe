@@ -1,18 +1,18 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=81';
-import {crossesKentucky} from './kentucky.js?v=81';
-import {startStars} from './stars.js?v=81';
-import {createWeatherScreen} from './weather-screen.js?v=81';
-import {layers} from './layers/index.js?v=81';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=81';
-import {renderKeys, renderPanel} from './ui.js?v=81';
-import {fetchJSON} from './feed.js?v=81';
-import {createFlat} from './flat.js?v=81';
-import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=81';
-import {createRegion} from './region.js?v=81';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=81';
-import {lookupRoute, knownRoute} from './route.js?v=81';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=82';
+import {crossesKentucky} from './kentucky.js?v=82';
+import {startStars} from './stars.js?v=82';
+import {createWeatherScreen} from './weather-screen.js?v=82';
+import {layers} from './layers/index.js?v=82';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=82';
+import {renderKeys, renderPanel} from './ui.js?v=82';
+import {fetchJSON} from './feed.js?v=82';
+import {createFlat} from './flat.js?v=82';
+import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=82';
+import {createRegion} from './region.js?v=82';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=82';
+import {lookupRoute, knownRoute} from './route.js?v=82';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -358,7 +358,8 @@ async function loadCountryPlanes(signal) {
   const layer = byId.get('planes');
   const table = await fetchJSON('states.json', {signal});
   const abbrs = table.states.map((st) => st.abbr);
-  const files = await Promise.all(abbrs.map((a) => fetchJSON(`${COUNTRY_RAW}/${a}.json`, {signal}).catch(() => null)));
+  const stamp = `?t=${Math.floor(Date.now() / 300_000)}`; // a changing query stops the browser reusing an old copy
+  const files = await Promise.all(abbrs.map((a) => fetchJSON(`${COUNTRY_RAW}/${a}.json${stamp}`, {signal}).catch(() => null)));
   const byHex = new Map();
   const seenAt = new Map();
   for (const f of files) {

@@ -2,9 +2,9 @@
 // Reads the per-state aircraft files saved every 5 minutes (data branch), only for the states whose
 // coverage reaches the user. Planes within 25 miles are kept on the phone, so your position is never sent.
 // Between saves each dot moves along its last track and speed, redrawn once a second. Tap a dot for details.
-import {fetchJSON} from './feed.js?v=81';
-import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=81';
-import {projectPlane} from './layers/planes.js?v=81';
+import {fetchJSON} from './feed.js?v=82';
+import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=82';
+import {projectPlane} from './layers/planes.js?v=82';
 
 const RANGE_NM = 25;
 const RANGE_KM = RANGE_NM * 1.852;
@@ -247,7 +247,9 @@ export function createPlaneRadar(host) {
     try {
       if (!table) table = await fetchJSON('states.json');
       const abbrs = statesNear(table.states, centre, RANGE_NM);
-      const files = await Promise.all(abbrs.map((a) => fetchJSON(`${RAW}/${a}.json`).catch(() => null)));
+      // A changing query stops the browser from reusing the copy GitHub lets it keep for 5 minutes.
+      const stamp = `?t=${Math.floor(Date.now() / RELOAD_MS)}`;
+      const files = await Promise.all(abbrs.map((a) => fetchJSON(`${RAW}/${a}.json${stamp}`).catch(() => null)));
       const byHex = new Map();
       let newest = 0;
       for (const f of files) {
