@@ -2,7 +2,7 @@
 // Positions come from the same orbit sets as the globe layer, worked out on the phone, so your position is never sent.
 // Tap a dot for details and a link to its Wikipedia page. When there is no picture, a category icon shows instead.
 import {radarPoint} from './radar-math.js?v=88';
-import {withinKm, wikiTitle, satCategory} from './sat-math.js?v=88';
+import {withinKm, wikiTitle, satCategory} from './sat-math.js?v=89';
 import {loadRecords, positionsAt} from './layers/satellites.js?v=88';
 
 const RANGE_MI = 25;

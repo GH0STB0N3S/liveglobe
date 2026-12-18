@@ -1,6 +1,6 @@
 // All active satellites, from CelesTrak's orbit element sets (TLEs), placed with the satellite.js orbit maths.
 // Orbit sets are downloaded at most every 6 hours; positions are worked out again every 30 seconds.
-import {parseTle} from '../sat-math.js?v=88';
+import {parseTle} from '../sat-math.js?v=89';
 
 const TLE_URL = 'https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=tle';
 const SAT_LIB = 'https://cdn.jsdelivr.net/npm/satellite.js@7.2.0/+esm';
