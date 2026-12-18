@@ -73,13 +73,27 @@ export async function placeStops(mapped, onUpdate = () => {}) {
   return mapped.filter((s) => cache[s.address]);
 }
 
+// True when a key is already saved on this phone (so no password is needed).
+export async function hasSavedKey() {
+  try {
+    return (await loadKey()) !== null;
+  } catch {
+    return false;
+  }
+}
+
 // ---- Load: from the saved key if there is one, otherwise from the password the user types. ----
 export async function loadStops(password) {
   const page = await (await fetch(PAGE_URL, {cache: 'no-store'})).text();
   const blobs = readPageBlobs(page);
   let html;
   if (password) {
-    const opened = await openTracker(password, blobs);
+    let opened;
+    try {
+      opened = await openTracker(password, blobs);
+    } catch {
+      throw new Error('that password did not open the tracker');
+    }
     html = opened.html;
     await saveKey(opened.key);
   } else {

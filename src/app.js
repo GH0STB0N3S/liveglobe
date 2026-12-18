@@ -14,7 +14,7 @@ import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomF
 import {createRegion} from './region.js?v=87';
 import {KEY_DEFS, getKey, setKey} from './keys.js?v=87';
 import {lookupRoute, knownRoute} from './route.js?v=87';
-import {loadStops, placeStops, stopPoints} from './stops-layer.js?v=87';
+import {loadStops, placeStops, stopPoints, hasSavedKey} from './stops-layer.js?v=87';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -743,8 +743,13 @@ const STOP_CHIPS = [['stops-lead', 'LEADS', 'lead'], ['stops-no', 'NOT INT.', 'n
 for (const [id, text, zone] of STOP_CHIPS) {
   addChip(id, text, async () => {
     if (!zone) {
+      // Saved key: load straight away, no password. No key yet: ask once, then save it.
+      if (await hasSavedKey()) {
+        await refreshStops(undefined, {announce: true});
+        return;
+      }
       const pw = window.prompt('Lead Tracker password (saved on this phone after this)');
-      if (pw) await refreshStops(pw);
+      if (pw) await refreshStops(pw, {announce: true});
       return;
     }
     stopZones[zone] = !stopZones[zone];
@@ -833,15 +838,20 @@ function saveScan(planePts) {
 // ---- Lead Tracker stops: zone chips (LEADS, NOT INT.) toggle them; STOPS loads them. See src/stops-layer.js ----
 const stopZones = {lead: true, no: true};
 let stopPlaced = [];
-async function refreshStops(password) {
+// Shows the result in a sheet (not the error box, which hides repeats). announce: show the sheet.
+async function refreshStops(password, {announce = false} = {}) {
   try {
     const sorted = await loadStops(password || undefined);
-    if (!sorted) return false; // no saved key yet: tap STOPS and type the password once
+    if (!sorted) return false; // no saved key yet
     stopPlaced = await placeStops(sorted.mapped, () => drawAll());
     drawAll();
+    if (announce) {
+      openSheet('STOPS', [note(`${sorted.mapped.length} stops with an address (${stopPlaced.length} placed so far). ${sorted.noAddress.length} have no address and stay off the map.`)]);
+    }
     return true;
   } catch (err) {
-    problem(`stops: ${err.message}`);
+    if (announce) openSheet('STOPS', [note(`Could not load stops: ${err.message}`)]);
+    else problem(`stops: ${err.message}`);
     return false;
   }
 }
