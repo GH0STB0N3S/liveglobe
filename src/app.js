@@ -1,18 +1,18 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=76';
-import {crossesKentucky} from './kentucky.js?v=76';
-import {startStars} from './stars.js?v=76';
-import {createWeatherScreen} from './weather-screen.js?v=76';
-import {layers} from './layers/index.js?v=76';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=76';
-import {renderKeys, renderPanel} from './ui.js?v=76';
-import {fetchJSON} from './feed.js?v=76';
-import {createFlat} from './flat.js?v=76';
-import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=76';
-import {createRegion} from './region.js?v=76';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=76';
-import {lookupRoute, knownRoute} from './route.js?v=76';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=78';
+import {crossesKentucky} from './kentucky.js?v=78';
+import {startStars} from './stars.js?v=78';
+import {createWeatherScreen} from './weather-screen.js?v=78';
+import {layers} from './layers/index.js?v=78';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=78';
+import {renderKeys, renderPanel} from './ui.js?v=78';
+import {fetchJSON} from './feed.js?v=78';
+import {createFlat} from './flat.js?v=78';
+import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=78';
+import {createRegion} from './region.js?v=78';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=78';
+import {lookupRoute, knownRoute} from './route.js?v=78';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -328,6 +328,7 @@ locateBtn.addEventListener('click', () => {
       const lng = pos.coords.longitude;
       // Mark the spot, then go straight to a close view over it (the zoom view, at LOCATE_ZOOM).
       userPoint = {lat, lng, alt: 0.01, r: 0.12, color: '#f3e9d2', kind: 'me', label: 'You are here', info: null};
+      startDriveWatch(); // keeps your spot current on this phone only
       publish();
       if (flat) {
         if (!flatMode) {
@@ -348,6 +349,43 @@ locateBtn.addEventListener('click', () => {
     {enableHighAccuracy: false, timeout: 15000, maximumAge: 600000},
   );
 });
+
+// ---- Aircraft (planes): the whole country's 5-minute snapshots are fetched and merged on this
+// phone, then picked locally (line of sight from your spot). Your position is never sent.
+const COUNTRY_RAW = 'https://raw.githubusercontent.com/GH0STB0N3S/liveglobe/data';
+let driveWatch = null;
+async function loadCountryPlanes(signal) {
+  const layer = byId.get('planes');
+  const table = await fetchJSON('states.json', {signal});
+  const abbrs = table.states.map((st) => st.abbr);
+  const files = await Promise.all(abbrs.map((a) => fetchJSON(`${COUNTRY_RAW}/${a}.json`, {signal}).catch(() => null)));
+  const byHex = new Map();
+  const seenAt = new Map();
+  for (const f of files) {
+    if (!f) continue;
+    const at = (Number(f.now) || 0) * 1000;
+    for (const a of f.aircraft ?? []) {
+      if (!byHex.has(a.hex)) {
+        byHex.set(a.hex, a);
+        seenAt.set(a.hex, at);
+      }
+    }
+  }
+  if (!byHex.size) throw new Error('no aircraft files yet');
+  const data = layer.parse({aircraft: [...byHex.values()]});
+  for (const pt of data.points) pt.fixAt = seenAt.get(pt.info.hex) || Date.now();
+  return data;
+}
+// Keeps your spot current from the phone's GPS (no network request). Re-filters the planes as you move.
+function startDriveWatch() {
+  if (driveWatch !== null || !navigator.geolocation) return;
+  driveWatch = navigator.geolocation.watchPosition((p) => {
+    if (!userPoint) return;
+    userPoint = {...userPoint, lat: p.coords.latitude, lng: p.coords.longitude};
+    shownPlanes = filterBand(zoomBand);
+    drawAll();
+  }, () => {}, {enableHighAccuracy: true, maximumAge: 5000});
+}
 
 // Switches a layer on or off. Used by the menu checkboxes and the layer chips.
 function setLayerOn(id, on) {
@@ -762,12 +800,17 @@ function start(id) {
     if (run.cooldownUntil && Date.now() < run.cooldownUntil) return; // rate-limited: wait
     run.busy = true;
     try {
-      const json = await fetchJSON(layer.url(panel.values(id)), {
-        signal: run.controller.signal,
-        headers: layer.headers ? layer.headers(key) : {},
-      });
+      let data;
+      if (id === 'planes') {
+        data = await loadCountryPlanes(run.controller.signal);
+      } else {
+        const json = await fetchJSON(layer.url(panel.values(id)), {
+          signal: run.controller.signal,
+          headers: layer.headers ? layer.headers(key) : {},
+        });
+        data = layer.parse(json);
+      }
       if (run.controller.signal.aborted) return;
-      const data = layer.parse(json);
       results.set(id, data);
       const n = data.points.length + data.polygons.length;
       const count = data.summary ?? `${n} ${n === 1 ? 'item' : 'items'}`;
@@ -791,7 +834,7 @@ function start(id) {
     }
   };
 
-  if (!layer.once) run.timer = setInterval(tick, layer.every);
+  if (!layer.once || id === 'planes') run.timer = setInterval(tick, id === 'planes' ? 300_000 : layer.every);
   tick();
 }
 
