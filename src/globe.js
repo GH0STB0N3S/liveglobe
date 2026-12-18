@@ -89,7 +89,7 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
     .pointColor('color')
     .pointLabel((d) => escapeHtml(d.label))
     .polygonAltitude(0.005)
-    .polygonCapColor(() => 'rgba(255,255,255,0.10)')
+    .polygonCapColor((d) => d.capColor ?? 'rgba(255,255,255,0.10)')
     .polygonSideColor(() => 'rgba(255,255,255,0.04)')
     .polygonStrokeColor(() => '#d0d0d0');
 

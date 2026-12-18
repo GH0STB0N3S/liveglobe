@@ -5,11 +5,11 @@ import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/plane
 import {crossesKentucky} from './kentucky.js?v=87';
 import {startStars} from './stars.js?v=87';
 import {createWeatherScreen} from './weather-screen.js?v=114';
-import {layers} from './layers/index.js?v=87';
-import {createGlobe, setLabelsForAltitude, GLOBE_ALTITUDE} from './globe.js?v=111';
+import {layers} from './layers/index.js?v=112';
+import {createGlobe, setLabelsForAltitude, GLOBE_ALTITUDE} from './globe.js?v=112';
 import {renderKeys, renderPanel} from './ui.js?v=87';
 import {fetchJSON} from './feed.js?v=87';
-import {createFlat} from './flat.js?v=110';
+import {createFlat} from './flat.js?v=112';
 import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=87';
 import {createRegion} from './region.js?v=87';
 import {KEY_DEFS, getKey, setKey} from './keys.js?v=87';

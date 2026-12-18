@@ -150,7 +150,10 @@ export function createFlat(container, {onExit, onProblem = () => {}, onMove = ()
       shapeLayer.clearLayers();
       for (const f of polygons) {
         L.geoJSON(f, {
-          style: {color: '#d0d0d0', weight: 1, fillColor: '#ffffff', fillOpacity: 0.08},
+          // A polygon with its own colour (the alliances layer) is filled with it; others stay faint white.
+          style: f.capColor
+            ? {color: '#d0d0d0', weight: 1, fillColor: f.capColor, fillOpacity: 1}
+            : {color: '#d0d0d0', weight: 1, fillColor: '#ffffff', fillOpacity: 0.08},
         }).addTo(shapeLayer);
       }
     },
