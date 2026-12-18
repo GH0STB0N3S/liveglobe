@@ -60,6 +60,41 @@ function condIcon(hourly, k, time) {
   return h < 6 || h >= 19 ? 'ti-moon' : 'ti-sun';
 }
 
+// Newspaper: one scrolling page. Each picture links to its article; stories without a picture use the headline as the link.
+function renderNewspaper(host, stories, emptyText) {
+  host.replaceChildren();
+  if (!stories.length) {
+    host.append(el('div', 'wx-story-meta', emptyText));
+    return;
+  }
+  host.append(el('div', 'wx-news-mast', 'Top news'), el('div', 'wx-news-rule'));
+  const first = stories[0].seen;
+  if (first) host.append(el('div', 'wx-news-dateline', `${first.slice(0, 4)}-${first.slice(4, 6)}-${first.slice(6, 8)}`));
+  for (const s of stories) {
+    const item = el('article', 'wx-paper-item');
+    const link = el('a', 'wx-paper-link');
+    link.href = s.url || '#';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    if (s.image) {
+      const pic = el('img', 'wx-news-pic');
+      pic.src = s.image;
+      pic.alt = '';
+      pic.loading = 'lazy';
+      pic.referrerPolicy = 'no-referrer';
+      pic.addEventListener('error', () => pic.remove());
+      link.append(pic);
+      item.append(link, el('div', 'wx-news-head', s.title));
+    } else {
+      link.append(el('div', 'wx-news-head', s.title));
+      item.append(link);
+    }
+    item.append(el('div', 'wx-story-meta', `${s.outlets} outlet${s.outlets === 1 ? '' : 's'} · ${s.domains[0] || ''}`));
+    if (s.text) item.append(el('div', 'wx-story-text', s.text));
+    host.append(item);
+  }
+}
+
 // Story boxes: one box per story, the headline as its one-sentence summary. Tapping one calls onOpen.
 function renderStories(host, stories, emptyText, onOpen) {
   host.replaceChildren();
@@ -591,7 +626,7 @@ export function createWeatherScreen(root, {onGlobe}) {
         return;
       }
       const json = await fetchJSON(newsdataUrl(key));
-      renderStories(natList, newsdataStories(json), 'No stories found.', openStory);
+      renderNewspaper(natList, newsdataStories(json), 'No stories found.');
       natStatus.textContent = 'top stories, NewsData.io (up to 12 hours behind)';
       nationalAt = Date.now();
     } catch (err) {
