@@ -922,3 +922,6 @@ body.dock-open #place-search { top: auto; }
 
 /* Satellite base map: black and white. Radar tiles, forecast dots and the wind wash keep their colour. */
 #weather-screen .wx-base-tiles, .wx-full .wx-base-tiles, .wx-wind-map .wx-base-tiles { filter: grayscale(100%); }
+
+/* Wind map gets the same white frame as the precipitation map. */
+.wx-wind .wx-map { border: 1px solid var(--mon-line); }
