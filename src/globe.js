@@ -1,5 +1,5 @@
 // Wraps globe.gl. Only this module touches the library's global.
-import {escapeHtml} from './util.js?v=70';
+import {escapeHtml} from './util.js?v=71';
 
 // Outline icon per data kind (Tabler webfont, loaded in index.html).
 const KIND_ICON = {plane: 'ti-plane', quake: 'ti-wave-sine', alert: 'ti-alert-triangle', iss: 'ti-satellite', me: 'ti-current-location'};
@@ -51,6 +51,8 @@ export function setLabelsForAltitude(container, altitude) {
   container.classList.toggle('labels-on', on);
 }
 
+const DEFAULT_ALTITUDE = 2.5;
+
 export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = () => {}} = {}) {
   // globe.gl is loaded by a script tag in index.html and exposes one global.
   const GlobeFactory = window.Globe;
@@ -97,6 +99,8 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
 
   const controls = world.controls();
   controls.autoRotate = false;
+  // Start with the whole globe in view (the size the user wants), not zoomed in.
+  world.pointOfView({lat: 20, lng: 0, altitude: DEFAULT_ALTITUDE}, 0);
 
   return {
     zoomTo(lat, lng, altitude = 0.6, ms = 1200) {

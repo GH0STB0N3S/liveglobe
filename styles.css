@@ -624,7 +624,7 @@ button.row { cursor: pointer; }
 #weather-screen .wx-story { background: rgba(20, 18, 17, 0.45); border-color: rgba(238, 230, 214, 0.25); color: #eee6d6; }
 
 /* MENU v3 (v44): layer squares live in a vertical panel on the globe, opened by the side tab. */
-#glayers-wrap { display: none; position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 8; align-items: center; }
+#glayers-wrap { display: none; position: fixed; left: 0; top: 70%; transform: translateY(-50%); z-index: 8; align-items: center; }
 body.globe-on #glayers-wrap { display: flex; }
 #glayers { display: flex; flex-direction: column; gap: 8px; padding: 8px; background: rgba(0, 0, 0, 0.7); border: 1px solid var(--mon-line); border-left: 0; }
 #glayers[hidden] { display: none; }
