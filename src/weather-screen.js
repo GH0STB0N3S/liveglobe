@@ -4,11 +4,11 @@
 // Data is fetched when the app opens: Open-Meteo (no key) for the numbers on a grid around you,
 // RainViewer (no key) for the radar frames. Local news is fetched when you press its button.
 // Your position is used only for these requests and is not saved.
-import {fetchJSON} from './feed.js?v=73';
-import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=73';
-import {createPlaneRadar} from './plane-radar.js?v=73';
-import {startLavaLamp} from './lava-lamp.js?v=73';
-import {minutesOf, clockLabel, sunFraction, skyState, skyPhrase} from './sun-math.js?v=73';
+import {fetchJSON} from './feed.js?v=74';
+import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=74';
+import {createPlaneRadar} from './plane-radar.js?v=74';
+import {startLavaLamp} from './lava-lamp.js?v=74';
+import {minutesOf, clockLabel, sunFraction, skyState, skyPhrase} from './sun-math.js?v=74';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';

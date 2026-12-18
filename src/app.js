@@ -1,17 +1,17 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=73';
-import {crossesKentucky} from './kentucky.js?v=73';
-import {startStars} from './stars.js?v=73';
-import {createWeatherScreen} from './weather-screen.js?v=73';
-import {layers} from './layers/index.js?v=73';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=73';
-import {renderKeys, renderPanel} from './ui.js?v=73';
-import {fetchJSON} from './feed.js?v=73';
-import {createFlat} from './flat.js?v=73';
-import {createRegion} from './region.js?v=73';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=73';
-import {lookupRoute, knownRoute} from './route.js?v=73';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=74';
+import {crossesKentucky} from './kentucky.js?v=74';
+import {startStars} from './stars.js?v=74';
+import {createWeatherScreen} from './weather-screen.js?v=74';
+import {layers} from './layers/index.js?v=74';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=74';
+import {renderKeys, renderPanel} from './ui.js?v=74';
+import {fetchJSON} from './feed.js?v=74';
+import {createFlat} from './flat.js?v=74';
+import {createRegion} from './region.js?v=74';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=74';
+import {lookupRoute, knownRoute} from './route.js?v=74';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -191,7 +191,10 @@ let cornerTop = 0;
 function placeCorners() {
   const tabs = wxScreen.querySelector('.wx-tabs');
   if (tabs) cornerTop = Math.round(tabs.getBoundingClientRect().top);
-  worldBtn.style.top = dashBtn.style.top = `${cornerTop}px`;
+  dashBtn.style.top = `${cornerTop}px`;
+  // my world sits in the bottom-right corner (above the home bar).
+  worldBtn.style.top = 'auto';
+  worldBtn.style.bottom = 'calc(16px + env(safe-area-inset-bottom))';
 }
 // The globe's CSS scale and offset that put the whole globe inside the my-world circle.
 function aimGlobe() {

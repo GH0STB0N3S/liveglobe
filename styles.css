@@ -709,7 +709,7 @@ body.globe-on #glayers-wrap { display: flex; }
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .corner.off { visibility: hidden; pointer-events: none; }
 .corner-dash { font: 11px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 0.04em; color: var(--mon); }
-#my-world .corner-label { position: absolute; left: -10px; right: -10px; top: 80px; text-align: center; font: 11px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 0.08em; color: var(--mon); pointer-events: none; }
+#my-world .corner-label { position: absolute; left: -10px; right: -10px; top: -20px; text-align: center; font: 11px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 0.08em; color: var(--mon); pointer-events: none; }
 
 /* The globe, shrunk into the corner circle while the dashboard shows. Its position comes from app.js. */
 #globe { transition: transform 0.8s cubic-bezier(0.6, 0, 0.2, 1); }
