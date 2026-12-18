@@ -9,6 +9,20 @@ import {projectPlane} from './layers/planes.js?v=87';
 const RANGE_NM = 25;
 const RANGE_KM = RANGE_NM * 1.852;
 const RAW = 'https://raw.githubusercontent.com/GH0STB0N3S/liveglobe/data';
+// Live feed, asked for the fixed coverage circles of the states near you (never your own position).
+// If it fails, the saved snapshots are used instead.
+const LIVE = 'https://opendata.adsb.fi/api/v2';
+
+async function liveFiles(states) {
+  const reqs = states.flatMap((st) => st.circles.map((c) =>
+    fetch(`${LIVE}/lat/${c.lat}/lon/${c.lon}/dist/${c.nm}`, {headers: {Accept: 'application/json'}})
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })));
+  const answers = await Promise.all(reqs);
+  return [{now: Math.floor(Date.now() / 1000), aircraft: answers.flatMap((j) => j.aircraft ?? [])}];
+}
 const TICK_MS = 1000;
 
 export function createPlaneRadar(host) {
@@ -17,7 +31,7 @@ export function createPlaneRadar(host) {
   let planes = [];
   let timer = null;
   let reloadTimer = null; // fetches a fresh snapshot every 5 minutes while the radar is open
-  const RELOAD_MS = 300_000;
+  const RELOAD_MS = 30_000; // live refresh; the saved snapshots change only every 5 minutes
   let selectedKey = null;
   let size = {w: 0, h: 0, dpr: 0};
 
@@ -248,8 +262,15 @@ export function createPlaneRadar(host) {
       if (!table) table = await fetchJSON('states.json');
       const abbrs = statesNear(table.states, centre, RANGE_NM);
       // A changing query stops the browser from reusing the copy GitHub lets it keep for 5 minutes.
-      const stamp = `?t=${Math.floor(Date.now() / RELOAD_MS)}`;
-      const files = await Promise.all(abbrs.map((a) => fetchJSON(`${RAW}/${a}.json${stamp}`).catch(() => null)));
+      let files;
+      let source = 'live';
+      try {
+        files = await liveFiles(table.states.filter((st) => abbrs.includes(st.abbr)));
+      } catch (e) {
+        source = 'snapshot';
+        const stamp = `?t=${Math.floor(Date.now() / 300_000)}`;
+        files = await Promise.all(abbrs.map((a) => fetchJSON(`${RAW}/${a}.json${stamp}`).catch(() => null)));
+      }
       const byHex = new Map();
       let newest = 0;
       for (const f of files) {
@@ -277,7 +298,7 @@ export function createPlaneRadar(host) {
         },
       }));
       const inside = planes.filter((p) => radarPoint(p.lat, p.lng, centre, RANGE_KM)).length;
-      status.textContent = `${inside} aircraft in range · snapshot ${new Date(newest).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`;
+      status.textContent = `${inside} aircraft in range · ${source} ${new Date(newest).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`;
       draw();
       ensureTimer();
       if (selectedKey) showInfo();
