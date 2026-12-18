@@ -14,7 +14,7 @@ import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomF
 import {createRegion} from './region.js?v=87';
 import {KEY_DEFS, getKey, setKey} from './keys.js?v=87';
 import {lookupRoute, knownRoute} from './route.js?v=87';
-import {loadStops, placeStops, stopPoints, hasSavedKey} from './stops-layer.js?v=87';
+import {loadStops, placeStops, stopPoints, hasSavedKey, loadLastStops, saveLastStops} from './stops-layer.js?v=87';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -845,6 +845,7 @@ async function refreshStops(password, {announce = false} = {}) {
     if (!sorted) { show('STOPS'); return false; } // no saved key yet
     show(`STOPS ${sorted.mapped.length}`);
     stopPlaced = await placeStops(sorted.mapped, () => drawAll());
+    saveLastStops(stopPlaced);
     show(`STOPS ${stopPlaced.length}`);
     drawAll();
     if (announce) {
@@ -872,7 +873,9 @@ function drawAll(now = Date.now()) {
   globe?.setData(points, lastPolygons);
   flat?.setData(points, lastPolygons);
 }
-// Load the saved stops quietly at start-up, then about every hour while the app is open.
+// Show the last stops straight away (no waiting), then update quietly in the background, and about every hour.
+stopPlaced = loadLastStops();
+drawAll();
 refreshStops();
 setInterval(() => refreshStops(), 60 * 60 * 1000);
 

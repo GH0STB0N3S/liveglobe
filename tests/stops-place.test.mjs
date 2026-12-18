@@ -29,3 +29,10 @@ test('stops without a real position are never handed to the map', async () => {
   ], {lead: true, no: true});
   assert.deepEqual(pts.map((p) => p.label), ['Good']);
 });
+
+test('the last placed stops are saved and come back on the next open', async () => {
+  const {saveLastStops, loadLastStops} = await import('../src/stops-layer.js');
+  const list = [{name: 'Example A', zone: 'lead', lat: 36.1, lng: -88.2}];
+  saveLastStops(list);
+  assert.deepEqual(loadLastStops(), list);
+});

@@ -126,3 +126,12 @@ export function stopPoints(placed, zoneOn) {
       info: {name: s.name, zone: s.zone, heat: s.heat, date: s.date, note: s.note, address: s.address},
     }));
 }
+
+// The last stops placed on this phone, so they show at once on open. Saved only on this phone.
+const LAST_KEY = 'lg_stops_last';
+export function loadLastStops() {
+  try { return JSON.parse(localStorage.getItem(LAST_KEY) || '[]'); } catch { return []; }
+}
+export function saveLastStops(list) {
+  try { localStorage.setItem(LAST_KEY, JSON.stringify(list)); } catch { /* full or blocked: the next refresh rebuilds it */ }
+}
