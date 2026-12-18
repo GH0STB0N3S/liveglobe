@@ -1,18 +1,18 @@
 // Entry point. Starts each enabled layer on its own timer, merges the results
 // onto the globe, and pauses everything while the page is hidden.
-import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=75';
-import {crossesKentucky} from './kentucky.js?v=75';
-import {startStars} from './stars.js?v=75';
-import {createWeatherScreen} from './weather-screen.js?v=75';
-import {layers} from './layers/index.js?v=75';
-import {createGlobe, setLabelsForAltitude} from './globe.js?v=75';
-import {renderKeys, renderPanel} from './ui.js?v=75';
-import {fetchJSON} from './feed.js?v=75';
-import {createFlat} from './flat.js?v=75';
-import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=75';
-import {createRegion} from './region.js?v=75';
-import {KEY_DEFS, getKey, setKey} from './keys.js?v=75';
-import {lookupRoute, knownRoute} from './route.js?v=75';
+import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=76';
+import {crossesKentucky} from './kentucky.js?v=76';
+import {startStars} from './stars.js?v=76';
+import {createWeatherScreen} from './weather-screen.js?v=76';
+import {layers} from './layers/index.js?v=76';
+import {createGlobe, setLabelsForAltitude} from './globe.js?v=76';
+import {renderKeys, renderPanel} from './ui.js?v=76';
+import {fetchJSON} from './feed.js?v=76';
+import {createFlat} from './flat.js?v=76';
+import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=76';
+import {createRegion} from './region.js?v=76';
+import {KEY_DEFS, getKey, setKey} from './keys.js?v=76';
+import {lookupRoute, knownRoute} from './route.js?v=76';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -332,6 +332,7 @@ locateBtn.addEventListener('click', () => {
       if (flat) {
         if (!flatMode) {
           flatMode = true;
+          setPlaceVisible(true);
           document.getElementById('globe').style.visibility = 'hidden';
           glitch(flatEl);
         }
@@ -395,6 +396,52 @@ navLine.hidden = true;
 navLine.title = 'Tap to stop the route';
 document.body.append(navLine);
 navLine.addEventListener('click', () => stopNav());
+
+// ---- Place search (Nominatim, OpenStreetMap). Only when you press Enter; one request per search.
+// The search area is around your position, so that position is part of the request.
+const placeBox = document.createElement('div');
+placeBox.id = 'place-search';
+placeBox.hidden = true;
+const placeInput = document.createElement('input');
+placeInput.type = 'search';
+placeInput.placeholder = 'search near you';
+placeInput.enterKeyHint = 'search';
+const placeList = document.createElement('div');
+placeList.id = 'place-results';
+placeBox.append(placeInput, placeList);
+document.body.append(placeBox);
+placeInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') searchPlaces(placeInput.value.trim());
+});
+
+async function searchPlaces(q) {
+  if (!q) return;
+  const params = new URLSearchParams({format: 'jsonv2', q, limit: '5'});
+  if (userPoint) {
+    const d = 0.5; // about 35 miles either side of you
+    params.set('viewbox', `${userPoint.lng - d},${userPoint.lat + d},${userPoint.lng + d},${userPoint.lat - d}`);
+  }
+  placeList.textContent = 'searching…';
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`);
+    if (!res.ok) throw new Error(`search ${res.status}`);
+    const hits = await res.json();
+    if (!hits.length) {
+      placeList.textContent = 'no results';
+      return;
+    }
+    placeList.replaceChildren(...hits.map((h) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = h.display_name;
+      b.addEventListener('click', () => askRoute(Number(h.lat), Number(h.lon)));
+      return b;
+    }));
+  } catch (err) {
+    placeList.textContent = '';
+    problem(`search: ${err.message}`);
+  }
+}
 
 function askRoute(lat, lng) {
   if (nav || !flatMode) return;
@@ -462,6 +509,7 @@ function glitch(el) {
 }
 
 function enterFlat(pov) {
+  setPlaceVisible(true);
   if (!flat) return;
   flatMode = true;
   document.getElementById('globe').style.visibility = 'hidden';
@@ -469,9 +517,15 @@ function enterFlat(pov) {
   glitch(flatEl);
 }
 
+// Looked up by id when called, so it is safe to call before the search box is created.
+function setPlaceVisible(visible) {
+  const el = document.getElementById('place-search');
+  if (el) el.hidden = !visible;
+}
 function leaveFlat() {
   if (!flatMode) return;
   flatMode = false;
+  setPlaceVisible(false);
   const c = flat?.center() ?? {lat: 0, lng: 0};
   flat?.hide();
   document.getElementById('globe').style.visibility = 'visible';

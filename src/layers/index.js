@@ -1,7 +1,7 @@
 // The list of layers, in the order the panel shows them.
-import {quakes} from './quakes.js?v=75';
-import {alerts} from './alerts.js?v=75';
-import {iss} from './iss.js?v=75';
-import {outages} from './outages.js?v=75';
+import {quakes} from './quakes.js?v=76';
+import {alerts} from './alerts.js?v=76';
+import {iss} from './iss.js?v=76';
+import {outages} from './outages.js?v=76';
 
 export const layers = [quakes, alerts, iss, outages];
