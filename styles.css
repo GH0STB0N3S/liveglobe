@@ -612,7 +612,7 @@ button.row { cursor: pointer; }
   background-image: linear-gradient(rgba(243, 233, 210,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(243, 233, 210,0.07) 1px, transparent 1px); background-size: 8px 8px; }
 
 /* Faded colour try (v41): no grey filter; the moving line stays; weather screen gets the faded palette */
-.grey-screen { z-index: 2000; backdrop-filter: none; -webkit-backdrop-filter: none; -webkit-mask-image: none; mask-image: none;
+.grey-screen { z-index: 2000; backdrop-filter: grayscale(100%); -webkit-backdrop-filter: grayscale(100%); -webkit-mask-image: none; mask-image: none;
   background: linear-gradient(to bottom, transparent calc(var(--scan-y) - 2px), rgba(255, 255, 255, 0.28) calc(var(--scan-y)), transparent calc(var(--scan-y) + 2px)); }
 #weather-screen { color: #eee6d6;
   background: radial-gradient(ellipse 260px 260px at 16% 12%, rgba(84, 110, 104, 0.9), transparent 70%), radial-gradient(ellipse 300px 300px at 92% 28%, rgba(128, 96, 60, 0.85), transparent 70%),
@@ -900,3 +900,6 @@ body.dock-open #place-search { top: auto; }
 /* v108: the Close button on the wind, precipitation and temperature full screens sat under the status bar (top: 14px).
    It now sits below the safe area, on top of the map. */
 .wx-full .wx-full-close { top: calc(env(safe-area-inset-top) + 10px); right: 12px; z-index: 2; }
+
+/* Colour only for the weather layer: the grey filter sits at 2000, so the weather screen and its full views go above it. */
+#weather-screen, .wx-full { z-index: 2001; }
