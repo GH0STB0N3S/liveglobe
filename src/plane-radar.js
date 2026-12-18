@@ -2,9 +2,9 @@
 // Reads the per-state aircraft files saved every 5 minutes (data branch), only for the states whose
 // coverage reaches the user. Planes within 25 miles are kept on the phone, so your position is never sent.
 // Between saves each dot moves along its last track and speed, redrawn once a second. Tap a dot for details.
-import {fetchJSON} from './feed.js?v=64';
-import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=64';
-import {projectPlane} from './layers/planes.js?v=64';
+import {fetchJSON} from './feed.js?v=65';
+import {radarPoint, hitPlane, infoLines, statesNear, REFRESH_MIN_S} from './radar-math.js?v=65';
+import {projectPlane} from './layers/planes.js?v=65';
 
 const RANGE_NM = 25;
 const RANGE_KM = RANGE_NM * 1.852;
@@ -139,6 +139,16 @@ export function createPlaneRadar(host) {
     const img = document.createElement('img');
     img.src = entry.src;
     img.alt = `${type} photo`;
+    // A Wikipedia picture that will not load falls back to the Planespotters photo for this plane.
+    img.addEventListener('error', () => {
+      if (entry.by === 'Wikipedia' && entry.hex) {
+        planespottersPhoto(entry.hex)
+          .catch(() => null)
+          .then((alt) => { if (photoHex && photoHex.endsWith(`|${entry.hex}`)) paintPhoto(type, alt); });
+      } else {
+        paintPhoto(type, null);
+      }
+    });
     const link = document.createElement('a');
     link.href = entry.link;
     link.target = '_blank';
@@ -184,6 +194,7 @@ export function createPlaneRadar(host) {
       .catch(() => null)
       .then((e) => e || planespottersPhoto(hex).catch(() => null))
       .then((entry) => {
+        if (entry && entry.by === 'Wikipedia') entry.hex = hex;
         photoCache.set(key, entry);
         if (photoHex === key) paintPhoto(type, entry);
       });
