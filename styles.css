@@ -774,3 +774,6 @@ body.globe-on #glayers-wrap { display: flex; }
     linear-gradient(var(--mon), var(--mon)) right bottom / 12px 2px no-repeat,
     linear-gradient(var(--mon), var(--mon)) right bottom / 2px 12px no-repeat;
 }
+
+/* Temporary lava readout (v81): remove once the lava stop is found. */
+#weather-screen .wx-lava-dbg { font-size: 10px; letter-spacing: 0.04em; color: #f3e9d2; opacity: 0.8; margin-top: 8px; }

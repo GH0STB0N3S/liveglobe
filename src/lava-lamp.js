@@ -11,13 +11,16 @@ const BLOBS = [
 ];
 const FRAME_MS = 1000 / 30;
 
-export function startLavaLamp(canvas) {
+export function startLavaLamp(canvas, report = () => {}) {
   const ctx = canvas.getContext ? canvas.getContext('2d') : null;
   if (!ctx) return {stop() {}};
   let raf = 0;
   let last = 0;
   let visible = true;
   let running = false;
+  let frames = 0;
+  let why = 'starting';
+  let lastReport = 0;
 
   function size() {
     const w = Math.max(1, Math.round(canvas.clientWidth / 2));
@@ -59,12 +62,18 @@ export function startLavaLamp(canvas) {
     if (t - last >= FRAME_MS) {
       last = t;
       draw(t);
+      frames++;
+    }
+    if (t - lastReport >= 1000) { // one line a second: running state and frame count
+      lastReport = t;
+      report(`lava ${running ? 'running' : 'paused'} · ${frames} frames · ${why}`);
     }
     raf = requestAnimationFrame(frame);
   }
 
   function run() {
-    if (running || !visible || document.hidden) return;
+    if (running || !visible || document.hidden) { why = !visible ? 'off screen' : document.hidden ? 'app in background' : why; return; }
+    why = 'running';
     size();
     running = true;
     raf = requestAnimationFrame(frame);
@@ -72,6 +81,7 @@ export function startLavaLamp(canvas) {
 
   function halt() {
     running = false;
+    why = why === 'running' ? 'halted' : why;
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
   }

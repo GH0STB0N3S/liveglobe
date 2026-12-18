@@ -4,11 +4,11 @@
 // Data is fetched when the app opens: Open-Meteo (no key) for the numbers on a grid around you,
 // RainViewer (no key) for the radar frames. Local news is fetched when you press its button.
 // Your position is used only for these requests and is not saved.
-import {fetchJSON} from './feed.js?v=80';
-import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=80';
-import {createPlaneRadar} from './plane-radar.js?v=80';
-import {startLavaLamp} from './lava-lamp.js?v=80';
-import {minutesOf, clockLabel, sunFraction, skyState, skyPhrase} from './sun-math.js?v=80';
+import {fetchJSON} from './feed.js?v=81';
+import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=81';
+import {createPlaneRadar} from './plane-radar.js?v=81';
+import {startLavaLamp} from './lava-lamp.js?v=81';
+import {minutesOf, clockLabel, sunFraction, skyState, skyPhrase} from './sun-math.js?v=81';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
@@ -118,7 +118,8 @@ export function createWeatherScreen(root, {onGlobe}) {
   share.type = 'button';
   share.hidden = true;
   const head = el('div', 'wx-head');
-  head.append(headTop, sunNow, sunBar, sunTimes, sky, share);
+  const lavaDbg = el('div', 'wx-lava-dbg', 'lava starting');
+  head.append(headTop, sunNow, sunBar, sunTimes, sky, share, lavaDbg); // lavaDbg: temporary readout
 
   // Conditions strip (static, live hour and the next four hours at your position)
   const condTile = el('div', 'wx-tile wx-cond');
@@ -165,7 +166,7 @@ export function createWeatherScreen(root, {onGlobe}) {
 
   root.prepend(lava); // one lava lamp behind every tile, under the glass
   root.append(tabs, weatherPane, newsPane);
-  startLavaLamp(lava);
+  startLavaLamp(lava, (line) => { if (lavaDbg.textContent !== line) lavaDbg.textContent = line; });
   setInterval(paintSun, 60 * 1000); // keeps the "now" marker and time current
 
   // Data kept after it loads.
