@@ -4,12 +4,13 @@ import {startLavaLamp} from './lava-lamp.js?v=88';
 import {projectPlane, trackVector, pickInteresting, zoneOf} from './layers/planes.js?v=87';
 import {crossesKentucky} from './kentucky.js?v=87';
 import {startStars} from './stars.js?v=87';
-import {createWeatherScreen} from './weather-screen.js?v=114';
-import {layers} from './layers/index.js?v=112';
-import {createGlobe, setLabelsForAltitude, GLOBE_ALTITUDE} from './globe.js?v=114';
+import {createWeatherScreen} from './weather-screen.js?v=115';
+import {layers} from './layers/index.js?v=113';
+import {loadLayerData} from './layers/satellites.js?v=88';
+import {createGlobe, setLabelsForAltitude, GLOBE_ALTITUDE} from './globe.js?v=115';
 import {renderKeys, renderPanel} from './ui.js?v=87';
 import {fetchJSON} from './feed.js?v=87';
-import {createFlat} from './flat.js?v=113';
+import {createFlat} from './flat.js?v=114';
 import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomFor, lanesText, ARRIVE_M} from './navigate.js?v=87';
 import {createRegion} from './region.js?v=88';
 import {KEY_DEFS, getKey, setKey} from './keys.js?v=87';
@@ -1022,6 +1023,8 @@ function start(id) {
       let data;
       if (id === 'planes') {
         data = await loadCountryPlanes(run.controller.signal);
+      } else if (id === 'satellites') {
+        data = await loadLayerData(run.controller.signal);
       } else {
         const json = await fetchJSON(layer.url(panel.values(id)), {
           signal: run.controller.signal,

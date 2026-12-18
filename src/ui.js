@@ -92,7 +92,7 @@ export function renderPanel(root, layers, handlers) {
     const box = el('input');
     box.type = 'checkbox';
     box.id = `on-${layer.id}`;
-    box.checked = true;
+    box.checked = !layer.startsOff; // layers marked startsOff begin unticked
 
     const label = el('label', null, layer.label);
     label.htmlFor = box.id;

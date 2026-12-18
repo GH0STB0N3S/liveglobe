@@ -173,15 +173,18 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
       world.pathsData(pts.length > 1 ? [{pts}] : []);
     },
     setData(points, polygons) {
-      // Stops are drawn as WebGL points (cheap). Planes and other icons stay as HTML elements.
+      // Stops and satellites are drawn as WebGL points (cheap). Planes and other icons stay as HTML elements.
       const stops = points.filter((p) => p.kind === 'stop');
+      const sats = points.filter((p) => p.kind === 'sat');
       const planes = points.filter((p) => p.kind === 'plane').slice(0, 300);
-      const others = points.filter((p) => p.kind !== 'plane' && p.kind !== 'stop').slice(0, 200);
+      const others = points.filter((p) => p.kind !== 'plane' && p.kind !== 'stop' && p.kind !== 'sat').slice(0, 200);
       // Only hand globe.gl new data when it changed: setting the same points again each second made them flicker.
-      const sig = stops.map((p) => `${p.lat},${p.lng},${p.alt},${p.r},${p.color}`).join('|');
+      // Satellites are recomputed every 30 s, so their time stamp and count stand in for their content.
+      const sig = stops.map((p) => `${p.lat},${p.lng},${p.alt},${p.r},${p.color}`).join('|') +
+        `#${sats.length}:${sats.length ? sats[0].epoch : 0}`;
       if (sig !== lastStopSig) {
         lastStopSig = sig;
-        world.pointsData(stops);
+        world.pointsData([...stops, ...sats]);
       }
       world.htmlElementsData([...planes, ...others]);
       if (polygons !== lastPolygonList) {

@@ -25,6 +25,7 @@ export function allianceOf(name) {
 
 export const alliances = {
   id: 'alliances',
+  startsOff: true,
   label: 'Country alliances (NATO, EU, BRICS)',
   every: 86_400_000, // the borders do not change between visits
   inputs: [],

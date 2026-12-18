@@ -948,3 +948,6 @@ body.dock-open #place-search { top: auto; }
 #place-search { transition: transform 0.25s ease; touch-action: pan-y; }
 #place-tab { position: fixed; right: 0; bottom: calc(40px + env(safe-area-inset-bottom)); z-index: 10; writing-mode: vertical-rl; padding: 12px 6px; background: rgba(0, 0, 0, 0.8); border: 1px solid var(--mon-line); color: var(--mon); font: 11px "Share Tech Mono", ui-monospace, Menlo, monospace; letter-spacing: 0.1em; }
 #place-tab[hidden] { display: none; }
+
+/* Satellite radar: the backup category icon when a satellite has no Wikipedia picture. */
+.wx-sat-icon { font-size: 48px; display: block; margin: 8px auto 4px; color: var(--mon); }

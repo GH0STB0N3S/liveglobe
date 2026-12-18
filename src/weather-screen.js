@@ -7,7 +7,8 @@
 import {fetchJSON} from './feed.js?v=87';
 import {savedNewsKey, saveNewsKey, newsdataUrl, newsdataStories} from './newsdata-news.js?v=104';
 import {clusterStories, localQuery, gdeltUrl, NATIONAL, placeFromAddress, nominatimUrl} from './news.js?v=87';
-import {createPlaneRadar} from './plane-radar.js?v=87';
+import {createPlaneRadar} from './plane-radar.js?v=88';
+import {createSatRadar} from './sat-radar.js?v=88';
 import {startLavaLamp} from './lava-lamp.js?v=88';
 import {minutesOf, clockLabel, sunFraction, skyState, skyPhrase} from './sun-math.js?v=87';
 
@@ -185,12 +186,15 @@ export function createWeatherScreen(root, {onGlobe}) {
 
   const planeBox = el('div', 'wx-tile wx-planes');
   const planeRadar = createPlaneRadar(planeBox);
+  const satBox = el('div', 'wx-tile wx-planes wx-sats');
+  const satRadar = createSatRadar(satBox);
   const grid = el('div', 'wx-grid');
   grid.append(
     condTile,
     planeBox,
     makeTile('rain', 'Precipitation', 'wx-rain'),
     makeTile('wind', 'Wind', 'wx-wind'),
+    satBox,
   );
   weatherPane.append(head, grid);
 
@@ -658,6 +662,8 @@ export function createWeatherScreen(root, {onGlobe}) {
         status.textContent = 'loading';
         planeRadar.setCentre(center);
         planeRadar.load(); // one lookup when location is allowed; the refresh icon asks again
+        satRadar.setCentre(center);
+        satRadar.load();
         try {
           await Promise.all([loadCurrent(center.lat, center.lng), loadGrid(center.lat, center.lng), loadRadar()]);
           status.textContent = 'your location';

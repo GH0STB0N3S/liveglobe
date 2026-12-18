@@ -25,11 +25,11 @@ export function createPlaneRadar(host) {
   head.className = 'wx-planes-head';
   const title = document.createElement('div');
   title.className = 'wx-tile-title';
-  title.textContent = 'Planes within 25 miles';
+  title.textContent = 'Aircraft within 25 miles';
   const refresh = document.createElement('button');
   refresh.type = 'button';
   refresh.className = 'wx-refresh';
-  refresh.setAttribute('aria-label', 'Refresh planes');
+  refresh.setAttribute('aria-label', 'Refresh aircraft');
   const icon = document.createElement('i');
   icon.className = 'ti ti-refresh';
   icon.setAttribute('aria-hidden', 'true');
@@ -39,7 +39,7 @@ export function createPlaneRadar(host) {
   canvas.className = 'wx-radar';
   const status = document.createElement('div');
   status.className = 'wx-caption';
-  status.textContent = 'planes load when your location is allowed';
+  status.textContent = 'aircraft load when your location is allowed';
   const info = document.createElement('div');
   info.className = 'wx-plane-info';
   info.hidden = true;
@@ -47,7 +47,7 @@ export function createPlaneRadar(host) {
   const infoClose = document.createElement('button');
   infoClose.type = 'button';
   infoClose.className = 'wx-plane-close';
-  infoClose.setAttribute('aria-label', 'Close plane details');
+  infoClose.setAttribute('aria-label', 'Close aircraft details');
   infoClose.textContent = '×';
   const photo = document.createElement('div');
   photo.className = 'wx-plane-photo';
@@ -243,7 +243,7 @@ export function createPlaneRadar(host) {
   async function load() {
     if (!centre) return;
     refresh.disabled = true;
-    status.textContent = 'loading planes…';
+    status.textContent = 'loading aircraft…';
     try {
       if (!table) table = await fetchJSON('states.json');
       const abbrs = statesNear(table.states, centre, RANGE_NM);
@@ -282,7 +282,7 @@ export function createPlaneRadar(host) {
       ensureTimer();
       if (selectedKey) showInfo();
     } catch (err) {
-      status.textContent = `planes: ${err.message}`;
+      status.textContent = `aircraft: ${err.message}`;
     } finally {
       refresh.disabled = false;
     }

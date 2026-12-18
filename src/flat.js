@@ -122,6 +122,7 @@ export function createFlat(container, {onExit, onProblem = () => {}, onMove = ()
     setData(points, polygons) {
       pointLayer.clearLayers();
       for (const p of points) {
+        if (p.kind === 'sat') continue; // thousands of satellites are shown on the globe only
         const plane = p.kind === 'plane';
         if (p.kind === 'me') {
           // Your spot: a ring with a dot in the middle.
