@@ -129,12 +129,51 @@ export function createPlaneRadar(host) {
     ctx.stroke();
   }
 
+  // Plane photo from Planespotters.net, looked up by the plane's hex code only (no location sent).
+  // The photo is loaded from its own URL and credited with a link to its page; it is not downloaded.
+  const photoCache = new Map();
+  let photoHex = null;
+  function paintPhoto(type, entry) {
+    if (!entry) { photo.replaceChildren(); photo.textContent = `photo: ${type}`; return; }
+    const img = document.createElement('img');
+    img.src = entry.src;
+    img.alt = `${type} photo`;
+    const link = document.createElement('a');
+    link.href = entry.link;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.append(img);
+    const credit = document.createElement('div');
+    credit.className = 'wx-plane-credit';
+    credit.textContent = `Photo: ${entry.by} · Planespotters.net`;
+    photo.replaceChildren(link, credit);
+  }
+  function showPhoto(hex, type) {
+    if (!hex || hex === photoHex) { if (!hex) paintPhoto(type, null); return; }
+    photoHex = hex;
+    if (photoCache.has(hex)) { paintPhoto(type, photoCache.get(hex)); return; }
+    paintPhoto(type, null);
+    fetch(`https://api.planespotters.net/pub/photos/hex/${encodeURIComponent(hex)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const first = j && j.photos && j.photos[0];
+        const entry = first ? {
+          src: (first.thumbnail_large || first.thumbnail).src,
+          link: first.link,
+          by: first.photographer,
+        } : null;
+        photoCache.set(hex, entry);
+        if (photoHex === hex) paintPhoto(type, entry);
+      })
+      .catch(() => { photoCache.set(hex, null); if (photoHex === hex) paintPhoto(type, null); });
+  }
+
   function showInfo() {
     const p = planes.find((x) => keyOf(x) === selectedKey);
     if (!p) { selectedKey = null; info.hidden = true; return; }
     const lines = infoLines(p, Date.now(), REFRESH_MIN_S);
     const type = p.info.type || 'unknown type';
-    photo.textContent = `photo: ${type}`;
+    showPhoto(p.info.hex, type);
     infoBody.replaceChildren(...lines.map((text, n) => {
       const d = document.createElement('div');
       if (n === 0) d.className = 'wx-plane-first';
