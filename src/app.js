@@ -14,6 +14,7 @@ import {fetchRoute, rainbowSegments, nearestIndex, nextStep, zoomFor as navZoomF
 import {createRegion} from './region.js?v=87';
 import {KEY_DEFS, getKey, setKey} from './keys.js?v=87';
 import {lookupRoute, knownRoute} from './route.js?v=87';
+import {loadStops, placeStops, stopPoints} from './stops-layer.js?v=87';
 
 const byId = new Map(layers.map((layer) => [layer.id, layer]));
 const results = new Map(); // layer id -> {points, polygons}
@@ -737,12 +738,26 @@ for (const id of Object.keys(SHORT)) {
   }
 }
 
+// Stop chips: LEADS and NOT INT. show or hide that zone; STOPS loads the list (asks for the password the first time).
+const STOP_CHIPS = [['stops-lead', 'LEADS', 'lead'], ['stops-no', 'NOT INT.', 'no'], ['stops-load', 'STOPS', null]];
+for (const [id, text, zone] of STOP_CHIPS) {
+  addChip(id, text, async () => {
+    if (!zone) {
+      const pw = window.prompt('Lead Tracker password (saved on this phone after this)');
+      if (pw) await refreshStops(pw);
+      return;
+    }
+    stopZones[zone] = !stopZones[zone];
+    chips.get(id).style.opacity = stopZones[zone] ? '' : '0.4';
+    drawAll();
+  });
+}
 // Outline icon for each chip (Tabler webfont).
 const CHIP_ICON = {planes: 'ti-plane', quakes: 'ti-wave-sine', alerts: 'ti-alert-triangle', iss: 'ti-satellite', outages: 'ti-wifi-off', weather: 'ti-cloud-rain'};
 
 function updateChips() {
   for (const [id, chip] of chips) {
-    if (id === 'weather') continue;
+    if (id === 'weather' || id.startsWith('stops-')) continue;
     const n = results.get(id)?.points.length;
     const running = runs.has(id);
     const text = n !== undefined ? String(n) : running ? '…' : 'off';
@@ -815,11 +830,31 @@ function saveScan(planePts) {
   }
 }
 
+// ---- Lead Tracker stops: zone chips (LEADS, NOT INT.) toggle them; STOPS loads them. See src/stops-layer.js ----
+const stopZones = {lead: true, no: true};
+let stopPlaced = [];
+async function refreshStops(password) {
+  try {
+    const sorted = await loadStops(password || undefined);
+    if (!sorted) return false; // no saved key yet: tap STOPS and type the password once
+    stopPlaced = await placeStops(sorted.mapped, () => drawAll());
+    drawAll();
+    return true;
+  } catch (err) {
+    problem(`stops: ${err.message}`);
+    return false;
+  }
+}
+
 function drawAll(now = Date.now()) {
-  const points = [...lastOthers, ...shownPlanes].map((p) => (p.kind === 'plane' ? projectPlane(p, now) : p));
+  const stopPts = stopPoints(stopPlaced, {...stopZones, unsorted: true});
+  const points = [...lastOthers, ...stopPts, ...shownPlanes].map((p) => (p.kind === 'plane' ? projectPlane(p, now) : p));
   globe?.setData(points, lastPolygons);
   flat?.setData(points, lastPolygons);
 }
+// Load the saved stops quietly at start-up, then about every hour while the app is open.
+refreshStops();
+setInterval(() => refreshStops(), 60 * 60 * 1000);
 
 function publish() {
   const points = [];
