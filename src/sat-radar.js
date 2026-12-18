@@ -3,7 +3,7 @@
 // Tap a dot for details and a link to its Wikipedia page. When there is no picture, a category icon shows instead.
 import {radarPoint} from './radar-math.js?v=88';
 import {withinKm, wikiTitle, satCategory} from './sat-math.js?v=89';
-import {loadRecords, positionsAt} from './layers/satellites.js?v=89';
+import {loadRecords, positionsAt} from './layers/satellites.js?v=90';
 
 const RANGE_MI = 100;
 const RANGE_KM = RANGE_MI * 1.609344;

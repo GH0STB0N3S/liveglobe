@@ -12,6 +12,8 @@ let lib = null;
 let records = null; // [{name, norad, line1, line2, satrec}]
 let loadedAt = 0;
 let loading = null;
+let backoffUntil = 0; // after a refused or failed download, no new download until this time
+const BACKOFF_MS = 30 * 60 * 1000;
 const CACHE_KEY = 'lg_tle_cache'; // the last download, kept on the phone so a refused download does not empty the globe
 const SOURCE = 'CelesTrak satellites';
 
@@ -54,6 +56,10 @@ async function build(text) {
 export async function loadRecords(signal) {
   if (records && Date.now() - loadedAt < TLE_MAX_AGE_MS) return records;
   if (loading) return loading;
+  if (Date.now() < backoffUntil) {
+    if (records) return records;
+    throw new Error(`CelesTrak refused; next try after ${new Date(backoffUntil).toLocaleTimeString()}`);
+  }
   loading = (async () => {
     const cached = readCache();
     if (!records && cached) {
@@ -75,7 +81,8 @@ export async function loadRecords(signal) {
       logDownload({source: SOURCE, ok: true, status: res.status, detail: `${records.length} satellites`});
       return records;
     } catch (err) {
-      logDownload({source: SOURCE, ok: false, status: err.status ?? null, detail: err.message});
+      backoffUntil = Date.now() + BACKOFF_MS;
+      logDownload({source: SOURCE, ok: false, status: err.status ?? null, detail: `${err.message}; next try in 30 min`});
       if (records) return records;
       throw err;
     }
