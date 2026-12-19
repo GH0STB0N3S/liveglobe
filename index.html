@@ -17,7 +17,7 @@
         var box = document.getElementById('errbox');
         if (box) { box.hidden = false; box.textContent += msg + '\n'; }
       }
-      window.addEventListener('error', function (e) { show('ERR ' + e.message + ' @' + (e.filename || '') + ':' + (e.lineno || '')); });
+      window.addEventListener('error', function (e) { show('ERR ' + e.message + ' @' + (e.filename || '') + ':' + (e.lineno || '') + (e.error && e.error.stack ? ' | ' + String(e.error.stack).split('\n').slice(0, 2).join(' < ') : '')); });
       window.addEventListener('unhandledrejection', function (e) { show('PROMISE ' + (e.reason && e.reason.message ? e.reason.message : e.reason)); });
     })();
   </script>
@@ -66,8 +66,8 @@
     <div id="weather">zoom in to load weather</div>
     <div class="credits">Map imagery: Sentinel-2 cloudless by EOX (CC BY 4.0), contains modified Copernicus Sentinel data. Street map past zoom 12 (with a CARTO key saved in Settings): © OpenStreetMap contributors, © CARTO. Radar: RainViewer.com (personal and educational use). Aircraft: adsb.lol (ODbL). Earthquakes: EMSC (CC BY 4.0). Alerts: GDACS. Weather: Open-Meteo. Plane silhouettes: VRSOperatorFlags by rikgale, GPL-3.0, github.com/rikgale/VRSOperatorFlags. Plane photos: Wikipedia articles and Planespotters.net (each photo credits its photographer).</div>
   </div>
-  <script src="https://cdn.jsdelivr.net/npm/globe.gl@2"></script>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/globe.gl@2"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module" src="src/app.js?v=127"></script>
 </body>
 </html>
