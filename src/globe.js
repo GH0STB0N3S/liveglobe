@@ -176,13 +176,14 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
   let lastX = 0;
   let lastY = 0;
   let tracking = false;
+  let rotateOn = true; // the Rotate button turns drags off; pinch zoom keeps working
   if (earth) {
     container.addEventListener('pointerdown', (e) => {
       fingers.add(e.pointerId);
       tracking = false; // the next move sets the start point
     });
     container.addEventListener('pointermove', (e) => {
-      if (fingers.size !== 1 || !fingers.has(e.pointerId)) return;
+      if (!rotateOn || fingers.size !== 1 || !fingers.has(e.pointerId)) return;
       if (!tracking) {
         lastX = e.clientX;
         lastY = e.clientY;
@@ -225,6 +226,12 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
     },
     zoomTo(lat, lng, altitude = 0.6, ms = 1200) {
       setView(lat, lng, altitude, ms);
+    },
+    // Rotate button: false stops one-finger turning; pinch zoom still works.
+    setRotate(on) {
+      rotateOn = on;
+      tracking = false;
+      if (!earth) controls.enableRotate = on;
     },
     // Turns the slow spin on (Dashboard's small globe) or off (full globe).
     setSpin(on) {

@@ -1015,3 +1015,7 @@ body.dock-open #place-search { top: auto; }
 .splash-stack .splash-rest {
   background-image: repeating-linear-gradient(to bottom, #b8ffd0 0 0.07em, #1d4d2c 0.07em 0.14em);
 }
+
+/* Rotate button under the Dashboard circle (globe only). */
+#spin-lock { z-index: 2002; filter: grayscale(100%); line-height: 1.3; }
+#spin-lock[aria-pressed="true"] { background: rgba(243, 233, 210, 0.18); }

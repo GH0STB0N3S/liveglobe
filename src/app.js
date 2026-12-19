@@ -9,7 +9,7 @@ import {createWeatherScreen} from './weather-screen.js?v=118';
 import {layers} from './layers/index.js?v=114';
 import {loadLayerData} from './layers/satellites.js?v=90';
 import {renderLog} from './download-log.js?v=88';
-import {createGlobe, setLabelsForAltitude, GLOBE_ALTITUDE} from './globe.js?v=116';
+import {createGlobe, setLabelsForAltitude, GLOBE_ALTITUDE} from './globe.js?v=117';
 import {renderKeys, renderPanel} from './ui.js?v=87';
 import {fetchJSON} from './feed.js?v=87';
 import {createFlat} from './flat.js?v=114';
@@ -188,6 +188,7 @@ const wxScreen = document.getElementById('weather-screen');
 const wxLocateBtn = document.getElementById('locate');
 const worldBtn = document.getElementById('my-world');
 const dashBtn = document.getElementById('to-dash');
+const spinBtn = document.getElementById('spin-lock');
 const globeBox = document.getElementById('globe');
 const TIMING = {peel: 600, expand: 800, unpeel: 700}; // ms
 let viewState = 'dash'; // 'dash' or 'globe'
@@ -199,6 +200,7 @@ function placeCorners() {
   const tabs = wxScreen.querySelector('.wx-tabs');
   if (tabs) cornerTop = Math.round(tabs.getBoundingClientRect().top);
   dashBtn.style.top = `${cornerTop}px`;
+  spinBtn.style.top = `${cornerTop + 86}px`; // under the Dashboard circle
   // my world sits in the bottom-right corner (above the home bar).
   worldBtn.style.top = 'auto';
   worldBtn.style.bottom = 'calc(16px + env(safe-area-inset-bottom))';
@@ -236,6 +238,7 @@ function goToGlobe() {
   setTimeout(() => {
     worldBtn.classList.add('off');
     dashBtn.classList.remove('off');
+    spinBtn.classList.remove('off');
     viewState = 'globe';
     busy = false;
   }, TIMING.peel + TIMING.expand);
@@ -244,6 +247,7 @@ function goToDash() {
   if (busy || viewState !== 'globe') return;
   busy = true;
   dashBtn.classList.add('off');
+  spinBtn.classList.add('off');
   document.body.classList.remove('globe-on');
   aimGlobe();
   globeBox.classList.add('mini'); // the globe shrinks back into the corner
@@ -276,6 +280,15 @@ function bindCorner(btn, onTap) {
 }
 bindCorner(worldBtn, goToGlobe);
 bindCorner(dashBtn, goToDash);
+// Rotate button: turns one-finger turning of the globe off and on; pinch zoom always works.
+let rotateOn = true;
+spinBtn.addEventListener('click', () => {
+  rotateOn = !rotateOn;
+  globe?.setRotate(rotateOn);
+  spinBtn.innerHTML = rotateOn ? 'Rotate<br>on' : 'Rotate<br>off';
+  spinBtn.setAttribute('aria-pressed', String(!rotateOn));
+  spinBtn.setAttribute('aria-label', rotateOn ? 'Turn rotation off' : 'Turn rotation on');
+});
 
 // Settings: the drawer with Zoom to me, the layers, keys and credits. Opened by a long press, closed by CLOSE.
 function openSettings() {
