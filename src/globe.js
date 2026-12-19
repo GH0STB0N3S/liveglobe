@@ -140,6 +140,80 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
   // Start with the whole globe in view (the size the user wants), not zoomed in.
   world.pointOfView({lat: 20, lng: 0, altitude: DEFAULT_ALTITUDE}, 0);
 
+  // Free rotation: globe.gl's own camera stops at the poles, so one-finger drags turn the Earth itself instead,
+  // in any direction, over the poles too. Pinch zoom stays with globe.gl. Everything that asks where you are
+  // looking (viewPov) or moves the view (setView) allows for the Earth's turn.
+  const earth = world.scene().children.find((o) => typeof o.getCoords === 'function');
+  const camera = world.camera();
+  const Vec3 = camera.position.constructor;
+  const Quat = camera.quaternion.constructor;
+  const tmpV = new Vec3();
+  const tmpAxis = new Vec3();
+  const tmpQ = new Quat();
+  if (earth) controls.enableRotate = false;
+
+  function viewPov() {
+    const p = world.pointOfView();
+    if (!earth) return p;
+    tmpQ.copy(earth.quaternion).invert();
+    tmpV.copy(camera.position).applyQuaternion(tmpQ);
+    const g = world.toGeoCoords({x: tmpV.x, y: tmpV.y, z: tmpV.z});
+    return {lat: g.lat, lng: g.lng, altitude: p.altitude};
+  }
+
+  function setView(lat, lng, altitude, ms) {
+    if (!earth) {
+      world.pointOfView({lat, lng, altitude}, ms);
+      return;
+    }
+    const c = world.getCoords(lat, lng, altitude);
+    tmpV.set(c.x, c.y, c.z).applyQuaternion(earth.quaternion);
+    const g = world.toGeoCoords({x: tmpV.x, y: tmpV.y, z: tmpV.z});
+    world.pointOfView({lat: g.lat, lng: g.lng, altitude}, ms);
+  }
+
+  const fingers = new Set();
+  let lastX = 0;
+  let lastY = 0;
+  let tracking = false;
+  if (earth) {
+    container.addEventListener('pointerdown', (e) => {
+      fingers.add(e.pointerId);
+      tracking = false; // the next move sets the start point
+    });
+    container.addEventListener('pointermove', (e) => {
+      if (fingers.size !== 1 || !fingers.has(e.pointerId)) return;
+      if (!tracking) {
+        lastX = e.clientX;
+        lastY = e.clientY;
+        tracking = true;
+        return;
+      }
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (!dx && !dy) return;
+      // Same speed as globe.gl's old drag: slower when zoomed in.
+      const alt = Math.min(world.pointOfView().altitude, 3);
+      const k = (2 * Math.PI * 0.3 * alt) / (container.clientHeight || 800);
+      camera.updateMatrixWorld();
+      tmpAxis.setFromMatrixColumn(camera.matrixWorld, 1).normalize(); // screen up: sideways drags
+      tmpQ.setFromAxisAngle(tmpAxis, dx * k);
+      earth.quaternion.premultiply(tmpQ);
+      tmpAxis.setFromMatrixColumn(camera.matrixWorld, 0).normalize(); // screen right: up and down drags
+      tmpQ.setFromAxisAngle(tmpAxis, dy * k);
+      earth.quaternion.premultiply(tmpQ);
+      earth.updateMatrixWorld(true);
+      controls.dispatchEvent({type: 'change'}); // labels behind the Earth hide again, and onChange runs
+    });
+    const lift = (e) => {
+      fingers.delete(e.pointerId);
+      tracking = false;
+    };
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) container.addEventListener(ev, lift);
+  }
+
   return {
     // Country shading fades out when zoomed in past the level it was set for, and back in when zooming out.
     setPolygonFade(altitude) {
@@ -150,7 +224,7 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
         .polygonStrokeColor(() => `rgba(208,208,208,${polyFade})`);
     },
     zoomTo(lat, lng, altitude = 0.6, ms = 1200) {
-      world.pointOfView({lat, lng, altitude}, ms);
+      setView(lat, lng, altitude, ms);
     },
     // Turns the slow spin on (Dashboard's small globe) or off (full globe).
     setSpin(on) {
@@ -159,11 +233,11 @@ export function createGlobe(container, {onPlaneClick = () => {}, onPointClick = 
     },
     // Keeps the centre you are looking at, and returns the zoom to GLOBE_ALTITUDE.
     resetAltitude(ms = 0) {
-      const p = world.pointOfView();
-      world.pointOfView({lat: p.lat, lng: p.lng, altitude: GLOBE_ALTITUDE}, ms);
+      const p = viewPov();
+      setView(p.lat, p.lng, GLOBE_ALTITUDE, ms);
     },
     onChange(cb) {
-      controls.addEventListener('change', () => cb(world.pointOfView()));
+      controls.addEventListener('change', () => cb(viewPov()));
     },
     setArcs(arcs) {
       world.arcsData(arcs);
