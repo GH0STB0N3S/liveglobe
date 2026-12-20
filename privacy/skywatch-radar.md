@@ -12,7 +12,7 @@ Nothing. Skywatch Radar does not collect, store, sell or share any personal data
 
 The app reads your position from the watch's GPS and the compass heading, only while the app is open. Both are used on the watch to draw the radar and are never sent anywhere.
 
-To get aircraft, the watch downloads one public file from GitHub over an encrypted (HTTPS) connection. The files are cut into squares of 1 by 1 degree (about 60 miles across), so the request only names the square you are in, for example `t36_-87.json`, never your exact position. Like any website, GitHub receives the request and the internet address of your phone's connection. GitHub's handling of that is covered by GitHub's privacy statement: https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
+To get aircraft, the watch downloads public files from GitHub over an encrypted (HTTPS) connection. The files are cut into squares of 1 by 1 degree (about 60 miles across). Each refresh asks for the square you are in plus three random decoy squares, in random order, so GitHub cannot tell which square is yours. Your exact position is never sent. Like any website, GitHub receives the request and the internet address of your phone's connection. GitHub's handling of that is covered by GitHub's privacy statement: https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
 
 When you leave the app, GPS, compass and downloads stop.
 
