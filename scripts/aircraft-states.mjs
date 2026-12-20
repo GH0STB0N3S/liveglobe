@@ -2,6 +2,7 @@
 // For each coverage circle in states.json it asks the public feed once (1.2 s apart),
 // merges the answers per state, and writes one JSON file per state into OUT_DIR.
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
+import {slimState, slimIndex} from './watch-slim.mjs';
 
 const FEED = 'https://opendata.adsb.fi/api/v2';
 const GAP_MS = 1200;
@@ -43,8 +44,12 @@ for (const state of table.states) {
       console.error(`${state.abbr} circle ${c.lat},${c.lon} ${c.nm} nm: ${err.message}`);
     }
   }
-  await writeFile(`${OUT_DIR}/${state.abbr}.json`, JSON.stringify({now, aircraft: [...byHex.values()]}));
+  const aircraft = [...byHex.values()];
+  await writeFile(`${OUT_DIR}/${state.abbr}.json`, JSON.stringify({now, aircraft}));
+  // slim copy for the Skywatch Radar watch app
+  await writeFile(`${OUT_DIR}/w-${state.abbr}.json`, JSON.stringify(slimState(now, aircraft)));
 }
+await writeFile(`${OUT_DIR}/w-index.json`, JSON.stringify(slimIndex(table)));
 
 console.log(`answered ${answered}, failed ${failed}`);
 // If nothing answered, fail so the old files are not replaced with empty ones.
