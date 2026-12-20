@@ -1,8 +1,13 @@
-// Slim copies of the state snapshots for the Skywatch Radar watch app (Garmin fenix 8).
-// The watch has little memory, so each plane is a short array instead of an object:
-//   [call, type, lat*1e4, lon*1e4, altFt, groundSpeedKt, trackDeg]
+// Small tile files for the Skywatch Radar watch app (Garmin fenix 8).
+// The watch can only take small downloads (the simulator refuses 25 KB), so planes are cut into
+// 1 x 1 degree tiles, named after the tile's south-west corner: t36_-87.json covers 36..37 N, 87..86 W.
+// Each tile also holds planes up to MARGIN degrees outside it, so one download covers the radar's
+// widest zoom (25 miles) from anywhere inside the tile. The watch asks for one tile; its exact
+// position never leaves the watch.
+// Each plane is a short array: [call, type, lat*1e4, lon*1e4, altFt, groundSpeedKt, trackDeg]
 // Whole numbers only; a missing value is -1 (altitude "ground" is 0).
-// The watch picks its state itself from w-index.json and its own GPS: no location is sent anywhere.
+
+export const MARGIN = 0.5;
 
 export function slimPlane(a) {
   const call = String(a.flight ?? '').trim() || String(a.hex ?? '').toUpperCase();
@@ -12,11 +17,23 @@ export function slimPlane(a) {
   return [call, String(a.t ?? ''), Math.round(a.lat * 1e4), Math.round(a.lon * 1e4), alt, gs, trk];
 }
 
-export function slimState(now, aircraft) {
-  return {n: Math.round(now), a: aircraft.map(slimPlane)};
+export function tileName(latFloor, lonFloor) {
+  return `t${latFloor}_${lonFloor}.json`;
 }
 
-// Coverage circles per state, as [abbr, [[lat*1e3, lon*1e3, nm], ...]].
-export function slimIndex(table) {
-  return {s: table.states.map((s) => [s.abbr, s.circles.map((c) => [Math.round(c.lat * 1e3), Math.round(c.lon * 1e3), c.nm])])};
+// Map of file name -> {n, a: [...slim planes]} for every tile that has a plane in or near it.
+export function tiles(now, aircraft) {
+  const out = new Map();
+  for (const a of aircraft) {
+    const slim = slimPlane(a);
+    for (let la = Math.floor(a.lat - MARGIN); la <= Math.floor(a.lat + MARGIN); la++) {
+      for (let lo = Math.floor(a.lon - MARGIN); lo <= Math.floor(a.lon + MARGIN); lo++) {
+        if (a.lat <= la - MARGIN || a.lat >= la + 1 + MARGIN || a.lon <= lo - MARGIN || a.lon >= lo + 1 + MARGIN) continue;
+        const name = tileName(la, lo);
+        if (!out.has(name)) out.set(name, {n: Math.round(now), a: []});
+        out.get(name).a.push(slim);
+      }
+    }
+  }
+  return out;
 }

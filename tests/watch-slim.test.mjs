@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {slimPlane, slimState, slimIndex} from '../scripts/watch-slim.mjs';
+import {slimPlane, tiles, tileName, MARGIN} from '../scripts/watch-slim.mjs';
 
 test('a plane becomes a short array of whole numbers', () => {
   const p = {hex: 'a2d359', flight: 'SKW3620 ', t: 'E75L', lat: 36.333755, lon: -94.33033, alt_baro: 2100, gs: 125.7, track: 158.54};
@@ -13,13 +13,23 @@ test('no callsign falls back to the hex code, missing numbers become -1, ground 
   assert.equal(slimPlane({hex: 'x', lat: 0, lon: 0, alt_baro: null})[4], -1);
 });
 
-test('a state file keeps every plane and a whole-second time', () => {
-  const s = slimState(1797807333.666, [{hex: 'a', lat: 0, lon: 0}, {hex: 'b', lat: 1, lon: 1}]);
-  assert.equal(s.n, 1797807334);
-  assert.equal(s.a.length, 2);
+test('tiles are named after their south-west corner, west longitudes negative', () => {
+  assert.equal(tileName(36, -87), 't36_-87.json');
 });
 
-test('the index lists each state with its circles', () => {
-  const idx = slimIndex({states: [{abbr: 'KY', circles: [{lat: 37.123, lon: -85.4567, nm: 120}]}]});
-  assert.deepEqual(idx, {s: [['KY', [[37123, -85457, 120]]]]});
+test('a plane in the middle of a tile is only in that tile', () => {
+  const t = tiles(100.4, [{hex: 'a', lat: 36.5, lon: -86.5}]);
+  assert.deepEqual([...t.keys()], ['t36_-87.json']);
+  assert.equal(t.get('t36_-87.json').n, 100);
+});
+
+test('a plane near a corner is also in the neighbouring tiles, within the margin', () => {
+  const t = tiles(0, [{hex: 'a', lat: 36.9, lon: -86.1}]);
+  assert.deepEqual([...t.keys()].sort(), ['t36_-86.json', 't36_-87.json', 't37_-86.json', 't37_-87.json']);
+  for (const [name, tile] of t) {
+    const [la, lo] = name.slice(1, -5).split('_').map(Number);
+    const p = tile.a[0];
+    assert.ok(p[2] / 1e4 >= la - MARGIN && p[2] / 1e4 <= la + 1 + MARGIN);
+    assert.ok(p[3] / 1e4 >= lo - MARGIN && p[3] / 1e4 <= lo + 1 + MARGIN);
+  }
 });
