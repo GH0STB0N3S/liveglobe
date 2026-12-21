@@ -1,5 +1,6 @@
 // The spinning pixel models the Skywatch Radar watch app shows on a plane's info page.
-// Each model is a sprite sheet in watch/sprites/<name>.png (12 frames, 3 x 4, 92 x 46 each).
+// Each model is a sprite sheet in watch/sprites/<name>.png (12 frames, 3 x 4, 120 x 60 each), drawn by
+// watch/sprite-maker (three.js, run with Playwright). The watch app bundles a copy of the sheets.
 // A plane's model index goes into its watch tile so the watch knows which sheet to fetch.
 export const MODELS = ['jet2', 'heavy2', 'heavy4', 'rjet', 'bizjet', 'tri', 'cargo4', 'tprop2_high', 'tprop2_low',
   'tprop4', 'single_high', 'single_low', 'twin_piston', 'fighter', 'heli', 'glider',

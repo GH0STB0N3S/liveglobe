@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html><body style="margin:0;background:#222">
+<script type="module">
+import * as THREE from './node_modules/three/build/three.module.js';
+
+const FW = 120, FH = 60, COLS = 3, ROWS = 4, N = COLS * ROWS;   // 12 frames, sheet 360 x 240
+const mat = new THREE.MeshLambertMaterial({color: 0xdedede, flatShading: true});
+const dark = new THREE.MeshLambertMaterial({color: 0x666666, flatShading: true});
+
+// ---- parts (nose points +x, up is +y, right wing +z) ----
+function fuselage(g, len, r, opt = {}) {
+  const nose = opt.nose ?? r * 2.2, tail = opt.tail ?? r * 3.5, up = opt.tailUp ?? r * 0.6;
+  // profile along x: [x, radius, yOffset]
+  const st = [[-len / 2, r * 0.15, up], [-len / 2 + tail, r, 0], [len / 2 - nose, r, 0], [len / 2 - nose * 0.4, r * 0.7, -r * 0.1], [len / 2, r * 0.1, -r * 0.2]];
+  const seg = 6, pos = [];
+  const ring = (s) => Array.from({length: seg}, (_, i) => {
+    const a = (i / seg) * Math.PI * 2 + Math.PI / 6;
+    return new THREE.Vector3(s[0], s[2] + Math.cos(a) * s[1] * (opt.tall ?? 1), Math.sin(a) * s[1]);
+  });
+  const rings = st.map(ring);
+  for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < seg; i++) {
+    const a = rings[k][i], b = rings[k][(i + 1) % seg], c = rings[k + 1][(i + 1) % seg], d = rings[k + 1][i];
+    pos.push(a, b, c, a, c, d);
+  }
+  const e0 = rings[0], e1 = rings[rings.length - 1];
+  for (let i = 1; i < seg - 1; i++) { pos.push(e0[0], e0[i + 1], e0[i]); pos.push(e1[0], e1[i], e1[i + 1]); }
+  const geo = new THREE.BufferGeometry().setFromPoints(pos);
+  geo.computeVertexNormals();
+  g.add(new THREE.Mesh(geo, opt.mat ?? mat));
+}
+// a flat tapered surface: root at (x,y,0) chord c0, tip at span s, sweep (tip shift back), dihedral (tip rise), thickness t
+function surf(g, x, y, s, c0, c1, sweep, dih, t = 0.25, both = true, vertical = false, m = mat) {
+  const mk = (sign) => {
+    const p = [[x + c0 / 2, 0, 0], [x - c0 / 2, 0, 0], [x - sweep - c1 / 2 + c1, 0, 0], [x - sweep - c1 / 2, 0, 0]];
+    const tipX0 = x - sweep + c1 / 2, tipX1 = x - sweep - c1 / 2;
+    const P = (px, py, pz) => vertical ? new THREE.Vector3(px, y + pz * sign, 0 + py) : new THREE.Vector3(px, y + py, pz * sign);
+    const v = [], q = (a, b, c, d) => v.push(a, b, c, a, c, d);
+    const r0 = P(x + c0 / 2, t / 2, 0), r1 = P(x - c0 / 2, t / 2, 0), r2 = P(x - c0 / 2, -t / 2, 0), r3 = P(x + c0 / 2, -t / 2, 0);
+    const t0 = P(tipX0, dih + t / 3, s), t1 = P(tipX1, dih + t / 3, s), t2 = P(tipX1, dih - t / 3, s), t3 = P(tipX0, dih - t / 3, s);
+    q(r0, t0, t1, r1); q(r3, r2, t2, t3); q(r0, r3, t3, t0); q(r1, t1, t2, r2); q(t0, t3, t2, t1);
+    const geo = new THREE.BufferGeometry().setFromPoints(v);
+    geo.computeVertexNormals();
+    g.add(new THREE.Mesh(geo, m));
+  };
+  mk(1); if (both) mk(-1);
+}
+function pod(g, x, y, z, len, r, m = dark) {
+  const geo = new THREE.CylinderGeometry(r, r * 0.85, len, 6, 1);
+  geo.rotateZ(Math.PI / 2);
+  const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); g.add(me);
+}
+function box(g, x, y, z, sx, sy, sz, m = mat) {
+  const me = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); me.position.set(x, y, z); g.add(me);
+}
+function prop(g, x, y, z, r) {   // a spinning prop reads as a dark disc
+  const geo = new THREE.CylinderGeometry(r, r, 0.08, 10); geo.rotateZ(Math.PI / 2);
+  const me = new THREE.Mesh(geo, dark); me.position.set(x, y, z); g.add(me);
+}
+function finT(g, x, len, h, c0, c1, tailplaneOnTop, hs, sweep = 1.2) {
+  surf(g, x, len, h, c0, c1, sweep, 0, 0.25, false, true);           // fin (vertical, up)
+  if (tailplaneOnTop) surf(g, x - sweep, len + h, hs, c1 * 1.1, c1 * 0.6, 0.8, 0.1);
+}
+
+// ---- models: [name, builder] ----
+const M = {};
+M.heavy4 = (g) => { fuselage(g, 70, 3.3, {nose: 8}); surf(g, 3, -1.5, 32, 14, 3.5, 13, 2.2);
+  for (const z of [11, 20]) for (const s of [1, -1]) pod(g, 6 - z * 0.38, -2.8 + z * 0.06, z * s, 5, 1.2);
+  surf(g, -31, 1, 11, 7, 2.5, 5, 0.6); finT(g, -30, 2.5, 11, 9, 3.5, false, 0, 6); box(g, 26, 2.6, 0, 12, 2, 3); };
+M.heavy2 = (g) => { fuselage(g, 62, 3, {nose: 7}); surf(g, 2, -1.4, 30, 12, 3, 11, 2.4);
+  for (const s of [1, -1]) pod(g, 5, -3.2, 9.5 * s, 6, 1.6);
+  surf(g, -27, 1, 10, 6, 2.2, 4.5, 0.6); finT(g, -26, 2.4, 10, 8, 3, false, 0, 5.5); };
+M.jet2 = (g) => { fuselage(g, 38, 2, {nose: 5}); surf(g, 1.5, -1.1, 17, 7.5, 2, 6.5, 1.5);
+  for (const s of [1, -1]) pod(g, 4, -2.3, 5.8 * s, 4, 0.95);
+  surf(g, -16.5, 0.6, 6.5, 4, 1.4, 3, 0.4); finT(g, -16, 1.6, 7, 5.5, 2, false, 0, 3.8); };
+M.rjet = (g) => { fuselage(g, 34, 1.4, {nose: 4}); surf(g, 0, -0.9, 12, 5, 1.4, 4, 1);
+  for (const s of [1, -1]) pod(g, -11, 0.8, 2.3 * s, 4, 0.75);
+  finT(g, -14.5, 1.2, 5.5, 4.5, 2.4, true, 4.5, 3); };
+M.bizjet = (g) => { fuselage(g, 20, 1.05, {nose: 3.5}); surf(g, 0, -0.7, 8.5, 3.8, 1.1, 2.4, 0.6);
+  for (const s of [1, -1]) pod(g, -5.5, 0.5, 1.8 * s, 3, 0.6);
+  finT(g, -8.2, 0.8, 3.6, 3.4, 1.8, true, 3.2, 2.2); };
+M.tri = (g) => { fuselage(g, 55, 2.9, {nose: 6}); surf(g, 2, -1.4, 25, 10, 2.8, 9, 2);
+  for (const s of [1, -1]) pod(g, 5, -3, 8.5 * s, 5.5, 1.4); pod(g, -21, 4.2, 0, 6, 1.4);
+  surf(g, -24, 1, 9, 5.5, 2, 4, 0.5); finT(g, -23, 4.8, 7.5, 6, 3, false, 0, 4); };
+M.tprop2_high = (g) => { fuselage(g, 26, 1.35, {nose: 2.6}); surf(g, 1.5, 1.35, 13.5, 2.6, 1.5, 0.3, 0);
+  for (const s of [1, -1]) { pod(g, 2.7, 0.9, 4.2 * s, 4, 0.6); prop(g, 4.8, 0.9, 4.2 * s, 2); }
+  finT(g, -11.5, 1, 5.2, 3.8, 2.2, true, 4.2, 2.4); };
+M.tprop2_low = (g) => { fuselage(g, 14, 0.85, {nose: 2}); surf(g, 0.8, -0.6, 8, 2.2, 1.1, 0.2, 0.5);
+  for (const s of [1, -1]) { pod(g, 1.8, -0.3, 2.6 * s, 2.6, 0.45); prop(g, 3.2, -0.3, 2.6 * s, 1.2); }
+  finT(g, -6, 0.6, 2.8, 2.4, 1.3, true, 2.6, 1.4); };
+M.tprop4 = (g) => { fuselage(g, 30, 2, {nose: 3, tailUp: 1.6}); surf(g, 2, 2, 20, 4, 2, 0.6, -0.3);
+  for (const z of [5.5, 11]) for (const s of [1, -1]) { pod(g, 3.6, 1.5, z * s, 4, 0.65); prop(g, 5.8, 1.5, z * s, 2.1); }
+  surf(g, -13, 2.2, 7, 3.6, 2, 1.3, 0); finT(g, -12.5, 2.2, 7, 5.5, 2.8, false, 0, 2.8); };
+M.cargo4 = (g) => { fuselage(g, 52, 3.2, {nose: 5, tailUp: 2.4}); surf(g, 3, 3, 25, 9, 3, 8, -1.5);
+  for (const z of [8, 15]) for (const s of [1, -1]) pod(g, 5.5 - z * 0.35, 1.3, z * s, 5, 1.1);
+  finT(g, -21, 3, 10, 8, 4, true, 9, 4.5); };
+M.single_high = (g) => { fuselage(g, 8.3, 0.65, {nose: 1.6, tail: 3.6, tailUp: 0.25, tall: 1.2}); surf(g, 0.9, 0.85, 5.5, 1.5, 1.1, 0, 0.1, 0.18);
+  prop(g, 4.25, -0.05, 0, 1); surf(g, -3.6, 0.3, 1.7, 1.2, 0.7, 0.3, 0, 0.15); finT(g, -3.6, 0.4, 1.4, 1.5, 0.7, false, 0, 0.9); };
+M.single_low = (g) => { fuselage(g, 7.5, 0.6, {nose: 1.6, tail: 3.2, tailUp: 0.2, tall: 1.15}); surf(g, 0.6, -0.45, 5, 1.6, 1, 0.1, 0.45, 0.2);
+  prop(g, 3.85, 0, 0, 0.95); surf(g, -3.2, 0.2, 1.6, 1.1, 0.7, 0.3, 0, 0.15); finT(g, -3.2, 0.3, 1.3, 1.4, 0.6, false, 0, 0.9); };
+M.twin_piston = (g) => { fuselage(g, 9.5, 0.65, {nose: 1.8, tail: 4}); surf(g, 0.6, -0.45, 5.8, 1.7, 1, 0.1, 0.4, 0.2);
+  for (const s of [1, -1]) { pod(g, 1.2, -0.25, 1.9 * s, 2.2, 0.38); prop(g, 2.35, -0.25, 1.9 * s, 0.9); }
+  surf(g, -4, 0.2, 2, 1.2, 0.7, 0.3, 0, 0.15); finT(g, -4, 0.3, 1.5, 1.5, 0.7, false, 0, 1); };
+M.fighter = (g) => { fuselage(g, 16, 0.9, {nose: 5, tail: 1, tailUp: 0}); surf(g, -1.5, -0.2, 5, 7, 0.8, 4, -0.1, 0.18);
+  surf(g, -7, 0, 2.6, 2.4, 0.8, 1.4, -0.2, 0.12); finT(g, -5.6, 0.5, 2.8, 3, 1, false, 0, 2);
+  box(g, 3.5, 0.75, 0, 2.6, 0.5, 0.8, dark); };
+M.heli = (g) => { fuselage(g, 7, 1.1, {nose: 2, tail: 0.8, tailUp: 0.3, tall: 1.1}); fuselage(g, 6, 0.28, {nose: 0.1, tail: 0.1, tailUp: 0});
+  g.children[g.children.length - 1].position.set(-5.5, 0.5, 0);
+  for (const a of [0, Math.PI / 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(12, 0.06, 0.45), dark); b.rotation.y = a + 0.4; b.position.set(0, 1.65, 0); g.add(b); }
+  box(g, 0, 1.35, 0, 0.6, 0.5, 0.6, dark); surf(g, -8.3, 0.6, 1.3, 1, 0.6, 0.3, 0, 0.1, false, true);
+  box(g, -0.2, -1.4, 0.8, 4.5, 0.12, 0.12, dark); box(g, -0.2, -1.4, -0.8, 4.5, 0.12, 0.12, dark); };
+M.glider = (g) => { fuselage(g, 7.5, 0.4, {nose: 1.4, tail: 4.5, tailUp: 0.1}); surf(g, 0.8, 0.2, 9, 1, 0.45, 0.1, 0.4, 0.12);
+  surf(g, -3.7, 1.4, 1.2, 0.6, 0.4, 0.1, 0, 0.08); finT(g, -3.7, 0.2, 1.3, 1, 0.6, false, 0, 0.5); };
+// satellites (y up, spin about y)
+M.iss = (g) => { box(g, 0, 0, 0, 0.5, 0.5, 22);
+  for (const z of [-9, -6.5, 6.5, 9]) for (const s of [1, -1]) box(g, s * 3.2, 0, z, 5.5, 0.06, 2, dark);
+  for (const [x, l] of [[0, 9]]) { const c = new THREE.CylinderGeometry(0.9, 0.9, l, 6); c.rotateZ(Math.PI / 2); g.add(new THREE.Mesh(c, mat)); }
+  box(g, 0, 0, 2.2, 1.4, 1.4, 1.4); box(g, 0, 0, -2.2, 1.4, 1.4, 1.4); box(g, 0, -1.6, 0, 1.5, 0.05, 3, dark); };
+M.starlink = (g) => { box(g, 0, 0, 0, 3, 0.25, 1.4); box(g, -6.5, 0.3, 0, 9, 0.05, 2.6, dark); box(g, -1.8, 0.2, 0, 0.6, 0.12, 0.2); };
+M.hubble = (g) => { const c = new THREE.CylinderGeometry(1.2, 1.2, 8, 6); c.rotateZ(Math.PI / 2); g.add(new THREE.Mesh(c, mat));
+  const c2 = new THREE.CylinderGeometry(1.25, 1.25, 1, 6); c2.rotateZ(Math.PI / 2); const m2 = new THREE.Mesh(c2, dark); m2.position.x = 4.2; g.add(m2);
+  for (const s of [1, -1]) box(g, -0.5, 0, s * 4, 2.2, 0.05, 5, dark); };
+M.sat = (g) => { box(g, 0, 0, 0, 2, 2, 2); for (const s of [1, -1]) { box(g, 0, 0, s * 4.5, 1.8, 0.06, 6, dark); box(g, 0, 0, s * 1.3, 0.12, 0.12, 0.8); }
+  const d = new THREE.CylinderGeometry(1, 0.2, 0.5, 8); const dm = new THREE.Mesh(d, mat); dm.position.y = 1.35; g.add(dm); };
+M.cubesat = (g) => { box(g, 0, 0, 0, 1, 1, 3); for (const s of [1, -1]) { box(g, s * 1.6, 0, 0, 2.2, 0.04, 3, dark); box(g, 0, s * 1.6, 0, 0.04, 2.2, 3, dark); } };
+
+const SATS = ['iss', 'starlink', 'hubble', 'sat', 'cubesat'];
+const renderer = new THREE.WebGLRenderer({antialias: false, alpha: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(1);
+renderer.setSize(FW, FH);
+const scene = new THREE.Scene();
+scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+const sun = new THREE.DirectionalLight(0xffffff, 1.9); sun.position.set(-0.3, 1, 0.9); scene.add(sun);
+const read = document.createElement('canvas'); read.width = FW; read.height = FH;
+const rctx = read.getContext('2d', {willReadFrequently: true});
+
+window.renderAll = () => {
+  const out = {};
+  for (const name of Object.keys(M)) {
+    const g = new THREE.Group(); M[name](g);
+    const box3 = new THREE.Box3().setFromObject(g);
+    const c = box3.getCenter(new THREE.Vector3()); g.children.forEach(ch => ch.position.sub(c));
+    const holder = new THREE.Group(); holder.add(g); scene.add(holder);
+    const sz = box3.getSize(new THREE.Vector3());
+    const el = SATS.includes(name) ? 0.5 : 0.32;     // look down a little
+    const rxz = Math.hypot(sz.x, sz.z) / 2;          // widest it gets while spinning
+    let halfW = Math.max(sz.x, sz.z) / 2 * 1.04;
+    const needH = (sz.y / 2 * Math.cos(el) + Math.min(rxz, Math.max(sz.x, sz.z) / 2) * Math.sin(el)) * 1.08;
+    let halfH = halfW * FH / FW;
+    if (needH > halfH) { halfH = needH; halfW = halfH * FW / FH; }
+    const cam = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, -200, 200);
+    cam.position.set(0, Math.sin(el) * 50, Math.cos(el) * 50); cam.lookAt(0, 0, 0);
+    const sheet = document.createElement('canvas'); sheet.width = FW * COLS; sheet.height = FH * ROWS;
+    const sctx = sheet.getContext('2d');
+    sctx.fillStyle = '#000'; sctx.fillRect(0, 0, sheet.width, sheet.height);
+    for (let f = 0; f < N; f++) {
+      holder.rotation.y = (f / N) * Math.PI * 2 + 0.5;
+      renderer.setClearColor(0x000000, 0); renderer.render(scene, cam);
+      rctx.clearRect(0, 0, FW, FH); rctx.drawImage(renderer.domElement, 0, 0);
+      const img = rctx.getImageData(0, 0, FW, FH), d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        let v = 0;
+        if (d[i + 3] > 100) { const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; v = l < 0.36 ? 0x55 : (l < 0.66 ? 0xaa : 0xff); }
+        d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+      }
+      sctx.putImageData(img, (f % COLS) * FW, Math.floor(f / COLS) * FH);
+    }
+    scene.remove(holder);
+    out[name] = sheet.toDataURL('image/png');
+  }
+  return out;
+};
+window.ready = true;
+</script></body></html>
