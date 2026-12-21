@@ -28,9 +28,15 @@ jobs:
         with:
           node-version: 20
 
+      - name: Orbit maths for the watch's satellite tiles, and the last orbit sets
+        working-directory: site
+        run: |
+          npm install --no-save --no-package-lock satellite.js@7.2.0
+          curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/sats-tle.json" -o ../prev-tle.json || true
+
       - name: Fetch aircraft per state
         working-directory: site
-        run: node scripts/aircraft-states.mjs ../out
+        run: node scripts/aircraft-states.mjs ../out ../prev-tle.json
 
       - name: Replace the data branch with this snapshot
         env:

@@ -3,6 +3,7 @@
 // merges the answers per state, and writes one JSON file per state into OUT_DIR.
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {tiles} from './watch-slim.mjs';
+import {satPasses, parseTle} from './watch-sats.mjs';
 
 const FEED = 'https://opendata.adsb.fi/api/v2';
 const GAP_MS = 1200;
@@ -52,8 +53,51 @@ for (const state of table.states) {
 }
 
 // small 1 x 1 degree tiles for the Skywatch Radar watch app
-for (const [name, tile] of tiles(now, everyPlane.values())) {
+// Satellites go in their own tiles (s36_-87.json, same squares), downloaded only in the radar's satellite mode,
+// so the plane tiles stay as small as before.
+const planeTiles = tiles(now, everyPlane.values());
+for (const [name, tile] of planeTiles) {
   await writeFile(`${OUT_DIR}/${name}`, JSON.stringify(tile));
+}
+try {
+  const passes = await satTiles(planeTiles);
+  for (const [name, s] of passes) {
+    await writeFile(`${OUT_DIR}/s${name.slice(1)}`, JSON.stringify({n: Math.round(now), s}));
+  }
+} catch (e) {
+  console.log(`satellites skipped: ${e.message}`);
+}
+
+// Orbit sets (TLEs) from CelesTrak, downloaded at most every 6 hours: the last copy rides along on the
+// data branch as sats-tle.json and the workflow hands it back as argv[3].
+async function satTiles(planeTiles) {
+  const TLE_URL = 'https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=tle';
+  let cache = null;
+  try { cache = JSON.parse(await readFile(process.argv[3] ?? '', 'utf8')); } catch (e) { cache = null; }
+  if (!cache || !cache.text || now - cache.at > 6 * 3600) {
+    try {
+      const r = await fetch(TLE_URL, {headers: {'User-Agent': 'liveglobe-watch-tiles'}});
+      if (!r.ok) throw new Error(`CelesTrak ${r.status}`);
+      const text = await r.text();
+      if (parseTle(text).length < 100) throw new Error('CelesTrak answer too short');
+      cache = {at: Math.round(now), text};
+    } catch (e) {
+      console.log(`TLE download failed (${e.message}), ${cache ? 'using the old copy' : 'no copy'}`);
+      if (!cache) throw e;
+    }
+  }
+  await writeFile(`${OUT_DIR}/sats-tle.json`, JSON.stringify(cache));
+  const sat = await import('satellite.js');
+  // squares that get satellites: every square with planes, plus the lower 48 states
+  const wanted = (name) => {
+    if (planeTiles.has(name)) return true;
+    const m = /^t(-?\d+)_(-?\d+)\.json$/.exec(name);
+    return m && +m[1] >= 24 && +m[1] <= 49 && +m[2] >= -125 && +m[2] <= -67;
+  };
+  const t0 = Date.now();
+  const out = satPasses(sat, parseTle(cache.text), Math.round(now), wanted);
+  console.log(`satellite passes for ${out.size} tiles in ${Date.now() - t0} ms`);
+  return out;
 }
 
 console.log(`answered ${answered}, failed ${failed}`);
