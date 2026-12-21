@@ -4,13 +4,18 @@ import {slimPlane, tiles, tileName, MARGIN} from '../scripts/watch-slim.mjs';
 
 test('a plane becomes a short array of whole numbers', () => {
   const p = {hex: 'a2d359', flight: 'SKW3620 ', t: 'E75L', lat: 36.333755, lon: -94.33033, alt_baro: 2100, gs: 125.7, track: 158.54};
-  assert.deepEqual(slimPlane(p), ['SKW3620', 'E75L', 363338, -943303, 2100, 126, 159]);
+  assert.deepEqual(slimPlane(p), ['SKW3620', 'E75L', 363338, -943303, 2100, 126, 159, 0]);
 });
 
 test('no callsign falls back to the hex code, missing numbers become -1, ground is 0', () => {
   const p = {hex: 'ab12cd', flight: '', t: '', lat: 1, lon: 2, alt_baro: 'ground', gs: null, track: undefined};
-  assert.deepEqual(slimPlane(p), ['AB12CD', '', 10000, 20000, 0, -1, -1]);
+  assert.deepEqual(slimPlane(p), ['AB12CD', '', 10000, 20000, 0, -1, -1, 0]);
   assert.equal(slimPlane({hex: 'x', lat: 0, lon: 0, alt_baro: null})[4], -1);
+});
+
+test('military planes are marked with a 1 at the end', () => {
+  const p = {hex: 'ae1234', flight: 'RCH123', t: 'C17', lat: 36, lon: -87, alt_baro: 20000, gs: 400, track: 90, mil: 1};
+  assert.equal(slimPlane(p)[7], 1);
 });
 
 test('tiles are named after their south-west corner, west longitudes negative', () => {

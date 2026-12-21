@@ -14,7 +14,7 @@ export function slimPlane(a) {
   const alt = a.alt_baro === 'ground' ? 0 : Number.isFinite(a.alt_baro) ? Math.round(a.alt_baro) : -1;
   const gs = Number.isFinite(a.gs) ? Math.round(a.gs) : -1;
   const trk = Number.isFinite(a.track) ? Math.round(a.track) % 360 : -1;
-  return [call, String(a.t ?? ''), Math.round(a.lat * 1e4), Math.round(a.lon * 1e4), alt, gs, trk];
+  return [call, String(a.t ?? ''), Math.round(a.lat * 1e4), Math.round(a.lon * 1e4), alt, gs, trk, a.mil ? 1 : 0];
 }
 
 export function tileName(latFloor, lonFloor) {

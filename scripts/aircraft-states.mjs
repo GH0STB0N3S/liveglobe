@@ -38,6 +38,7 @@ for (const state of table.states) {
           alt_baro: a.alt_baro ?? null,
           gs: a.gs ?? null,
           track: a.track ?? null,
+          ...((a.dbFlags & 1) ? {mil: 1} : {}),
         });
       }
     } catch (err) {
