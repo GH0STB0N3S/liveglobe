@@ -6,9 +6,9 @@
 // Starlink names are sent as the number only ("2010"); the watch puts STARLINK- in front.
 // t0/t1: seconds after the tile's n. model: index into watch-models.mjs (16 ISS, 17 Starlink, 18 Hubble, 19 sat, 20 cubesat).
 
-export const WINDOW_S = 20 * 60;  // the workflow runs every 5 minutes; 20 minutes covers GitHub starting it late
+export const WINDOW_S = 15 * 60;  // the workflow runs every 5 minutes; 15 minutes covers GitHub starting it late
 export const STEP_S = 20;
-export const REACH_KM = 200;      // the radar's widest satellite zoom (75 mi) from anywhere in the tile
+export const REACH_KM = 160;      // the radar's widest satellite zoom (50 mi) from anywhere in the tile
 const R_EARTH = 6371;
 
 export function satModel(name) {
