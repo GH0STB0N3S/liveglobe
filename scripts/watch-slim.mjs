@@ -4,8 +4,13 @@
 // Each tile also holds planes up to MARGIN degrees outside it, so one download covers the radar's
 // widest zoom (25 miles) from anywhere inside the tile. The watch asks for one tile; its exact
 // position never leaves the watch.
-// Each plane is a short array: [call, type, lat*1e4, lon*1e4, altFt, groundSpeedKt, trackDeg]
+// Each plane is a short array: [call, type, lat*1e4, lon*1e4, altFt, groundSpeedKt, trackDeg, military 0/1, model]
+// model: index into MODELS (watch-models.mjs) for the info page's spinning picture, -1 when unknown.
 // Whole numbers only; a missing value is -1 (altitude "ground" is 0).
+
+import {readFileSync} from 'node:fs';
+
+const TYPE_MODEL = JSON.parse(readFileSync(new URL('./data/watch-type-models.json', import.meta.url)));
 
 export const MARGIN = 0.5;
 
@@ -14,7 +19,7 @@ export function slimPlane(a) {
   const alt = a.alt_baro === 'ground' ? 0 : Number.isFinite(a.alt_baro) ? Math.round(a.alt_baro) : -1;
   const gs = Number.isFinite(a.gs) ? Math.round(a.gs) : -1;
   const trk = Number.isFinite(a.track) ? Math.round(a.track) % 360 : -1;
-  return [call, String(a.t ?? ''), Math.round(a.lat * 1e4), Math.round(a.lon * 1e4), alt, gs, trk, a.mil ? 1 : 0];
+  return [call, String(a.t ?? ''), Math.round(a.lat * 1e4), Math.round(a.lon * 1e4), alt, gs, trk, a.mil ? 1 : 0, TYPE_MODEL[a.t] ?? -1];
 }
 
 export function tileName(latFloor, lonFloor) {
