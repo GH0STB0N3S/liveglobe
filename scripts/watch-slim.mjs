@@ -1,8 +1,10 @@
 // Small tile files for the Skywatch Radar watch app (Garmin fenix 8).
 // The watch can only take small downloads (the simulator refuses 25 KB), so planes are cut into
 // 1 x 1 degree tiles, named after the tile's south-west corner: t36_-87.json covers 36..37 N, 87..86 W.
-// Each tile also holds planes up to MARGIN degrees outside it, so one download covers the radar's
-// widest zoom (25 miles) from anywhere inside the tile. The watch asks for one tile; its exact
+// The watch must show the same planes as LiveGlobe's plane radar: LiveGlobe's 25 nm circle, with each plane
+// moved along its track for up to 6 minutes after the snapshot. So a tile holds every plane that is, or within
+// those 6 minutes will be, within MARGIN degrees of latitude (and the same distance in longitude) of the tile:
+// one download covers the whole circle from anywhere inside the tile. The watch asks for one tile; its exact
 // position never leaves the watch.
 // Each plane is a short array: [call, type, lat*1e4, lon*1e4, altFt, groundSpeedKt, trackDeg, military 0/1, model]
 // model: index into MODELS (watch-models.mjs) for the info page's spinning picture, -1 when unknown.
@@ -12,7 +14,33 @@ import {readFileSync} from 'node:fs';
 
 const TYPE_MODEL = JSON.parse(readFileSync(new URL('./data/watch-type-models.json', import.meta.url)));
 
-export const MARGIN = 0.5;
+export const MARGIN = 0.5;          // degrees of latitude: the 25 nm circle (0.42) plus half a minute's flight
+export const AHEAD_S = 360;         // LiveGlobe stops moving a plane 6 minutes after its snapshot (MAX_DEAD_RECKON_MS)
+
+// the same margin in degrees of longitude for the tile whose south edge is latFloor (wider towards the poles)
+export function lonMargin(latFloor) {
+  const far = Math.min(Math.max(Math.abs(latFloor), Math.abs(latFloor + 1)), 80);
+  return MARGIN / Math.cos((far * Math.PI) / 180);
+}
+
+// where the plane is now and at each minute of the next 6, on its track and speed ([lat, lon] pairs)
+export function pathPoints(a) {
+  const out = [[a.lat, a.lon]];
+  if (a.alt_baro === 'ground' || !Number.isFinite(a.gs) || a.gs <= 0 || !Number.isFinite(a.track)) return out;
+  const t = (a.track * Math.PI) / 180;
+  const cosl = Math.cos((a.lat * Math.PI) / 180);
+  for (let s = 60; s <= AHEAD_S; s += 60) {
+    const nm = (a.gs * s) / 3600;
+    out.push([a.lat + (nm * Math.cos(t)) / 60, a.lon + (nm * Math.sin(t)) / 60 / cosl]);
+  }
+  return out;
+}
+
+// LiveGlobe merges the state files in states.json order and keeps the first copy of each plane, so the tiles
+// keep the same copy: the same plane in the same place on the phone and the watch.
+export function addFirst(map, aircraft) {
+  for (const a of aircraft) if (!map.has(a.hex)) map.set(a.hex, a);
+}
 
 export function slimPlane(a) {
   const call = String(a.flight ?? '').trim() || String(a.hex ?? '').toUpperCase();
@@ -31,13 +59,19 @@ export function tiles(now, aircraft) {
   const out = new Map();
   for (const a of aircraft) {
     const slim = slimPlane(a);
-    for (let la = Math.floor(a.lat - MARGIN); la <= Math.floor(a.lat + MARGIN); la++) {
-      for (let lo = Math.floor(a.lon - MARGIN); lo <= Math.floor(a.lon + MARGIN); lo++) {
-        if (a.lat <= la - MARGIN || a.lat >= la + 1 + MARGIN || a.lon <= lo - MARGIN || a.lon >= lo + 1 + MARGIN) continue;
-        const name = tileName(la, lo);
-        if (!out.has(name)) out.set(name, {n: Math.round(now), a: []});
-        out.get(name).a.push(slim);
+    const names = new Set();
+    for (const [lat, lon] of pathPoints(a)) {
+      for (let la = Math.floor(lat - MARGIN); la <= Math.floor(lat + MARGIN); la++) {
+        const lm = lonMargin(la);
+        for (let lo = Math.floor(lon - lm); lo <= Math.floor(lon + lm); lo++) {
+          if (lat <= la - MARGIN || lat >= la + 1 + MARGIN || lon <= lo - lm || lon >= lo + 1 + lm) continue;
+          names.add(tileName(la, lo));
+        }
       }
+    }
+    for (const name of names) {
+      if (!out.has(name)) out.set(name, {n: Math.round(now), a: []});
+      out.get(name).a.push(slim);
     }
   }
   return out;

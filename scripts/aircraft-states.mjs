@@ -2,7 +2,7 @@
 // For each coverage circle in states.json it asks the public feed once (1.2 s apart),
 // merges the answers per state, and writes one JSON file per state into OUT_DIR.
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
-import {tiles} from './watch-slim.mjs';
+import {tiles, addFirst} from './watch-slim.mjs';
 import {satPasses, parseTle} from './watch-sats.mjs';
 
 const FEED = 'https://opendata.adsb.fi/api/v2';
@@ -49,7 +49,7 @@ for (const state of table.states) {
   }
   const aircraft = [...byHex.values()];
   await writeFile(`${OUT_DIR}/${state.abbr}.json`, JSON.stringify({now, aircraft}));
-  for (const a of aircraft) everyPlane.set(a.hex, a);
+  addFirst(everyPlane, aircraft);   // the copy LiveGlobe shows (first state in states.json order)
 }
 
 // small 1 x 1 degree tiles for the Skywatch Radar watch app
