@@ -1,0 +1,50 @@
+name: feed-try
+
+# Run by hand: which plane feeds answer a Cloudflare Worker. Deploys a throwaway worker (tools/feed-try,
+# liveglobe-feed-try), asks each feed in turn from it and from this runner, then deletes the worker.
+# The proxy (liveglobe-proxy) is not touched. The worker's address holds the account's workers.dev name,
+# so it is masked in this public log.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy the throwaway worker
+        run: |
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || unset CLOUDFLARE_ACCOUNT_ID
+          cd tools/feed-try
+          set +e
+          npx --yes wrangler@4 deploy > ../../deploy.log 2>&1
+          status=$?
+          set -e
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' ../../deploy.log | head -1)
+          [ -n "$url" ] && echo "::add-mask::$url" && printf '%s' "$url" > ../../try-url.txt
+          sed -E 's#https://[a-z0-9.-]+\.workers\.dev#<worker address>#g; s#[a-z0-9-]+\.workers\.dev#<worker address>#g' ../../deploy.log
+          [ "$status" = 0 ] && [ -n "$url" ] || exit 1
+          for i in $(seq 1 12); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$url/try/x")
+            [ "$code" = 404 ] && break
+            sleep 5
+          done
+          echo "worker reachable: $code (404 expected for an unknown path)"
+      - name: Ask each feed in turn
+        run: TRY_URL=$(cat try-url.txt) node tools/feed-try/run.mjs 10
+      - name: Delete the throwaway worker
+        if: always()
+        run: |
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || unset CLOUDFLARE_ACCOUNT_ID
+          cd tools/feed-try
+          npx --yes wrangler@4 delete --name liveglobe-feed-try --force 2>&1 | sed -E 's#[a-z0-9-]+\.workers\.dev#<worker address>#g'
