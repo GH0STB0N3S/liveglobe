@@ -61,4 +61,10 @@ jobs:
           sleep 5
           code=$(curl -s -o tile.json -w '%{http_code}' "$URL/watch/t40_-74.json")
           echo "answer $code, $(wc -c < tile.json) bytes"
-          node -e "const t=require('./tile.json'); console.log('planes', t.a.length, 'age', Math.round(Date.now()/1000 - t.n), 's')"
+          if [ "$code" = 200 ]; then
+            node -e "const t=require('./tile.json'); console.log('planes', t.a.length, 'age', Math.round(Date.now()/1000 - t.n), 's')"
+          else
+            echo "answer text: $(head -c 200 tile.json)"
+          fi
+          curl -s "$URL/diag-feeds" || true
+          [ "$code" = 200 ]

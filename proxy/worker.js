@@ -25,6 +25,7 @@ export default {
     if (request.method !== 'GET') return new Response('method not allowed', {status: 405, headers: cors});
 
     const {pathname} = new URL(request.url);
+    if (pathname === '/diag-feeds') return diagFeeds(cors);     // TEMPORARY: which feeds answer Cloudflare
     const w = WATCH.exec(pathname);
     if (w) return watchTile(Number(w[1]), Number(w[2]), cors, ctx);
     const m = POINT.exec(pathname);
@@ -77,7 +78,10 @@ export async function watchTile(lat, lon, cors, ctx) {
     const upstream = await fetch(`${UPSTREAM}/v2/lat/${c.lat}/lon/${c.lon}/dist/${c.nm}`, {
       headers: {'User-Agent': 'liveglobe-proxy', Accept: 'application/json'},
     });
-    if (!upstream.ok) return new Response(`feed ${upstream.status}`, {status: 502, headers: cors});
+    if (!upstream.ok) {
+      const why = (await upstream.text().catch(() => '')).slice(0, 120).replace(/\s+/g, ' ');
+      return new Response(`feed ${upstream.status} ${why}`, {status: 502, headers: cors});
+    }
     json = await upstream.json();
   } catch (e) {
     return new Response('feed unreachable', {status: 502, headers: cors});
@@ -94,4 +98,29 @@ export async function watchTile(lat, lon, cors, ctx) {
   const response = new Response(JSON.stringify(oneTile(lat, lon, now, aircraft)), {status: 200, headers});
   if (cache) ctx?.waitUntil(cache.put(key, response.clone()));
   return response;
+}
+
+// TEMPORARY: asks each feed once for a fixed point (New York, 30 nm) and says what came back
+async function diagFeeds(cors) {
+  const BROWSER = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const tries = [
+    ['adsb.fi, liveglobe UA', 'https://opendata.adsb.fi/api/v2/lat/40.5/lon/-73.5/dist/30', {'User-Agent': 'liveglobe-proxy', Accept: 'application/json'}],
+    ['adsb.fi, no headers', 'https://opendata.adsb.fi/api/v2/lat/40.5/lon/-73.5/dist/30', {}],
+    ['adsb.fi, browser UA', 'https://opendata.adsb.fi/api/v2/lat/40.5/lon/-73.5/dist/30', {'User-Agent': BROWSER, Accept: 'application/json'}],
+    ['adsb.lol', 'https://api.adsb.lol/v2/point/40.5/-73.5/30', {'User-Agent': 'liveglobe-proxy', Accept: 'application/json'}],
+    ['airplanes.live', 'https://api.airplanes.live/v2/point/40.5/-73.5/30', {'User-Agent': 'liveglobe-proxy', Accept: 'application/json'}],
+  ];
+  const out = [];
+  for (const [name, url, headers] of tries) {
+    try {
+      const r = await fetch(url, {headers});
+      const text = await r.text();
+      let n = null;
+      try { const j = JSON.parse(text); n = (j.aircraft ?? j.ac ?? []).length; } catch (e) { n = null; }
+      out.push({name, status: r.status, planes: n, start: n == null ? text.slice(0, 100).replace(/\s+/g, ' ') : ''});
+    } catch (e) {
+      out.push({name, error: String(e)});
+    }
+  }
+  return new Response(JSON.stringify(out, null, 1), {headers: {...cors, 'Content-Type': 'application/json'}});
 }

@@ -1,3 +1,4 @@
 name = "liveglobe-proxy"
 main = "worker.js"
 compatibility_date = "2026-12-01"
+preview_urls = false
