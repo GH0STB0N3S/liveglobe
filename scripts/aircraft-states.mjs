@@ -3,7 +3,7 @@
 // merges the answers per state, and writes one JSON file per state into OUT_DIR. Every plane is moved to the time
 // the last answer arrived, and that is the files' time stamp (see snapshot-time.mjs).
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
-import {tiles, addFirst} from './watch-slim.mjs';
+import {tiles, addFirst, feedPlane} from './watch-slim.mjs';
 import {satPasses, parseTle} from './watch-sats.mjs';
 import {alignStates} from './snapshot-time.mjs';
 
@@ -35,21 +35,11 @@ for (const state of table.states) {
       const at = Date.now() / 1000;
       if (at > lastAt) lastAt = at;
       answered += 1;
-      for (const a of json.aircraft ?? []) {
-        if (!Number.isFinite(a.lat) || !Number.isFinite(a.lon) || !a.hex) continue;
-        const slim = {
-          hex: a.hex,
-          flight: a.flight ?? '',
-          t: a.t ?? '',
-          lat: a.lat,
-          lon: a.lon,
-          alt_baro: a.alt_baro ?? null,
-          gs: a.gs ?? null,
-          track: a.track ?? null,
-          ...((a.dbFlags & 1) ? {mil: 1} : {}),
-        };
+      for (const raw of json.aircraft ?? []) {
+        const slim = feedPlane(raw);
+        if (!slim) continue;
         arrived.set(slim, at);
-        byHex.set(a.hex, slim);
+        byHex.set(slim.hex, slim);
       }
     } catch (err) {
       failed += 1;

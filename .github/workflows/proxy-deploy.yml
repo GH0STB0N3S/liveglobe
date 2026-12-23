@@ -1,0 +1,64 @@
+name: proxy-deploy
+
+# Deploys LiveGlobe's Cloudflare proxy (proxy/), which also gives the Skywatch Radar watch its live plane tiles
+# (/watch/t36_-87.json). Needs the repository secret CLOUDFLARE_API_TOKEN: a Cloudflare API token made from
+# the "Edit Cloudflare Workers" template (CLOUDFLARE_ACCOUNT_ID too, only if the token reaches more than one
+# account). Without the token it deploys nothing and says so. After deploying, it asks the new server for one
+# busy square (New York) and prints what came back.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'proxy/**'
+      - 'scripts/watch-slim.mjs'
+      - 'scripts/data/watch-type-models.json'
+      - '.github/workflows/proxy-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proxy-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Proxy tests
+        run: node --test proxy/test.mjs
+
+      - name: Deploy to Cloudflare
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "No CLOUDFLARE_API_TOKEN secret yet: nothing deployed."
+            exit 0
+          fi
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || unset CLOUDFLARE_ACCOUNT_ID
+          cd proxy
+          npx --yes wrangler@4 deploy 2>&1 | tee ../deploy.log
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' ../deploy.log | head -1)
+          echo "Proxy address: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Ask the new server for one square
+        if: steps.deploy.outputs.url != ''
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          sleep 5
+          code=$(curl -s -o tile.json -w '%{http_code}' "$URL/watch/t40_-74.json")
+          echo "answer $code, $(wc -c < tile.json) bytes"
+          node -e "const t=require('./tile.json'); console.log('planes', t.a.length, 'age', Math.round(Date.now()/1000 - t.n), 's')"

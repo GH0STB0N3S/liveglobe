@@ -10,9 +10,8 @@
 // model: index into MODELS (watch-models.mjs) for the info page's spinning picture, -1 when unknown.
 // Whole numbers only; a missing value is -1 (altitude "ground" is 0).
 
-import {readFileSync} from 'node:fs';
-
-const TYPE_MODEL = JSON.parse(readFileSync(new URL('./data/watch-type-models.json', import.meta.url)));
+// a JSON import (not node:fs), so LiveGlobe's Cloudflare proxy can use this file too (its live watch tiles)
+import TYPE_MODEL from './data/watch-type-models.json' with {type: 'json'};
 
 export const MARGIN = 0.5;          // degrees of latitude: the 25 nm circle (0.42) plus half a minute's flight
 export const AHEAD_S = 360;         // LiveGlobe stops moving a plane 6 minutes after its snapshot (MAX_DEAD_RECKON_MS)
@@ -40,6 +39,22 @@ export function pathPoints(a) {
 // keep the same copy: the same plane in the same place on the phone and the watch.
 export function addFirst(map, aircraft) {
   for (const a of aircraft) if (!map.has(a.hex)) map.set(a.hex, a);
+}
+
+// one aircraft from the feed (adsb.fi, ADS-B Exchange v2 fields) as the snapshots keep it; null without a position
+export function feedPlane(a) {
+  if (!a || !Number.isFinite(a.lat) || !Number.isFinite(a.lon) || !a.hex) return null;
+  return {
+    hex: a.hex,
+    flight: a.flight ?? '',
+    t: a.t ?? '',
+    lat: a.lat,
+    lon: a.lon,
+    alt_baro: a.alt_baro ?? null,
+    gs: a.gs ?? null,
+    track: a.track ?? null,
+    ...((a.dbFlags & 1) ? {mil: 1} : {}),
+  };
 }
 
 export function slimPlane(a) {
@@ -75,4 +90,32 @@ export function tiles(now, aircraft) {
     }
   }
   return out;
+}
+
+// Just one tile ({n, a}), the same as tiles(now, aircraft).get(tileName(latFloor, lonFloor)) but without
+// working out every other tile (the proxy builds one tile per request, live)
+export function oneTile(latFloor, lonFloor, now, aircraft) {
+  const lm = lonMargin(latFloor);
+  const out = {n: Math.round(now), a: []};
+  for (const a of aircraft) {
+    for (const [lat, lon] of pathPoints(a)) {
+      if (lat > latFloor - MARGIN && lat < latFloor + 1 + MARGIN && lon > lonFloor - lm && lon < lonFloor + 1 + lm) {
+        out.a.push(slimPlane(a));
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+// the feed circle (centre and radius in nm) that holds every plane oneTile can keep for that tile:
+// the tile with its margins, plus 6 minutes at 600 knots
+export function tileCircle(latFloor, lonFloor) {
+  const lm = lonMargin(latFloor);
+  const nearEq = Math.min(Math.abs(latFloor), Math.abs(latFloor + 1)) - MARGIN;
+  const cosNear = Math.cos((Math.max(nearEq, 0) * Math.PI) / 180);
+  const dLat = (0.5 + MARGIN) * 60;
+  const dLon = (0.5 + lm) * 60 * cosNear;
+  const nm = Math.ceil(Math.sqrt(dLat * dLat + dLon * dLon) + (600 * AHEAD_S) / 3600);
+  return {lat: latFloor + 0.5, lon: lonFloor + 0.5, nm: Math.min(nm, 250)};
 }
