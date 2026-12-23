@@ -1,9 +1,11 @@
 // Runs in GitHub Actions every 5 minutes (see .github/workflows/aircraft-states.yml).
 // For each coverage circle in states.json it asks the public feed once (1.2 s apart),
-// merges the answers per state, and writes one JSON file per state into OUT_DIR.
+// merges the answers per state, and writes one JSON file per state into OUT_DIR. Every plane is moved to the time
+// the last answer arrived, and that is the files' time stamp (see snapshot-time.mjs).
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {tiles, addFirst} from './watch-slim.mjs';
 import {satPasses, parseTle} from './watch-sats.mjs';
+import {alignStates} from './snapshot-time.mjs';
 
 const FEED = 'https://opendata.adsb.fi/api/v2';
 const GAP_MS = 1200;
@@ -16,6 +18,9 @@ const now = Date.now() / 1000;
 let answered = 0;
 let failed = 0;
 const everyPlane = new Map();   // for the watch tiles
+const arrived = new Map();      // aircraft object -> the time its answer arrived (seconds)
+const results = [];
+let lastAt = now;                // when the last answer arrived
 
 for (const state of table.states) {
   const byHex = new Map();
@@ -27,10 +32,12 @@ for (const state of table.states) {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
+      const at = Date.now() / 1000;
+      if (at > lastAt) lastAt = at;
       answered += 1;
       for (const a of json.aircraft ?? []) {
         if (!Number.isFinite(a.lat) || !Number.isFinite(a.lon) || !a.hex) continue;
-        byHex.set(a.hex, {
+        const slim = {
           hex: a.hex,
           flight: a.flight ?? '',
           t: a.t ?? '',
@@ -40,22 +47,29 @@ for (const state of table.states) {
           gs: a.gs ?? null,
           track: a.track ?? null,
           ...((a.dbFlags & 1) ? {mil: 1} : {}),
-        });
+        };
+        arrived.set(slim, at);
+        byHex.set(a.hex, slim);
       }
     } catch (err) {
       failed += 1;
       console.error(`${state.abbr} circle ${c.lat},${c.lon} ${c.nm} nm: ${err.message}`);
     }
   }
-  const aircraft = [...byHex.values()];
-  await writeFile(`${OUT_DIR}/${state.abbr}.json`, JSON.stringify({now, aircraft}));
+  results.push({state, aircraft: [...byHex.values()]});
+}
+
+// the snapshot's time: when the last answer arrived; every plane is moved to it from its own answer's time
+const stamp = lastAt;
+for (const {state, aircraft} of alignStates(results, arrived, stamp)) {
+  await writeFile(`${OUT_DIR}/${state.abbr}.json`, JSON.stringify({now: stamp, aircraft}));
   addFirst(everyPlane, aircraft);   // the copy LiveGlobe shows (first state in states.json order)
 }
 
 // small 1 x 1 degree tiles for the Skywatch Radar watch app
 // Satellites go in their own tiles (s36_-87.json, same squares), downloaded only in the radar's satellite mode,
 // so the plane tiles stay as small as before.
-const planeTiles = tiles(now, everyPlane.values());
+const planeTiles = tiles(stamp, everyPlane.values());
 for (const [name, tile] of planeTiles) {
   await writeFile(`${OUT_DIR}/${name}`, JSON.stringify(tile));
 }
