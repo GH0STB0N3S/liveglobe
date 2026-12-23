@@ -1,7 +1,7 @@
 // Checks the proxy's routing and range checks with a fake upstream. Run: node proxy/test.mjs
 import {test, after} from 'node:test';
 import assert from 'node:assert/strict';
-import worker from './worker.js';
+import worker, {watchRetry} from './worker.js';
 
 const realFetch = globalThis.fetch;
 let seen = null;
@@ -62,11 +62,32 @@ test('watch tile: asks the feed for the square\'s centre only, answers the watch
     'the same tile the data branch would hold for the same planes');
 });
 
-test('watch tile: feed failure is a 502 (the watch then uses the data branch tile)', async () => {
-  globalThis.fetch = async () => new Response('slow down', {status: 429});
+test('watch tile: a 429 or 5xx is asked again; still failing after 3 tries is a 502 (the watch then uses the data branch tile)', async () => {
+  watchRetry.waitsMs = [0, 0];
+  let n = 0;
+  globalThis.fetch = async () => { n += 1; return n < 3 ? new Response('slow down', {status: n === 1 ? 429 : 503}) : new Response(JSON.stringify({ac: []}), {status: 200}); };
+  let res = await worker.fetch(req('/watch/t36_-87.json'));
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('X-Feed-Tries'), '3');
+  n = 0;
+  globalThis.fetch = async () => { n += 1; return new Response('slow down', {status: 429}); };
+  res = await worker.fetch(req('/watch/t36_-87.json'));
+  assert.equal(res.status, 502);
+  assert.equal(n, 3, 'three tries, no more');
+  assert.equal(res.headers.get('X-Feed-Tries'), '3');
+  n = 0;
+  globalThis.fetch = async () => { n += 1; throw new Error('down'); };
   assert.equal((await worker.fetch(req('/watch/t36_-87.json'))).status, 502);
-  globalThis.fetch = async () => { throw new Error('down'); };
+  assert.equal(n, 3);
+  n = 0;
+  globalThis.fetch = async () => { n += 1; return new Response('bad', {status: 404}); };
   assert.equal((await worker.fetch(req('/watch/t36_-87.json'))).status, 502);
+  assert.equal(n, 1, 'a 404 is not asked again');
+  n = 0;
+  globalThis.fetch = async () => { n += 1; return new Response('later', {status: 429, headers: {'Retry-After': '60'}}); };
+  assert.equal((await worker.fetch(req('/watch/t36_-87.json'))).status, 502);
+  assert.equal(n, 1, 'a long Retry-After is not waited for');
+  watchRetry.waitsMs = [800, 1600];
 });
 
 test('watch tile: bad squares are refused without asking the feed', async () => {

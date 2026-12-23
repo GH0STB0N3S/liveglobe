@@ -14,6 +14,11 @@ on:
       - 'scripts/data/watch-type-models.json'
       - '.github/workflows/proxy-deploy.yml'
   workflow_dispatch:
+    inputs:
+      measure_minutes:
+        description: 'After deploying, ask the watch route for 5 squares every 30 s for this many minutes (0: no)'
+        type: number
+        default: 0
 
 permissions:
   contents: read
@@ -25,7 +30,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -54,7 +59,7 @@ jobs:
           status=$?
           set -e
           url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' ../deploy.log | head -1)
-          [ -n "$url" ] && echo "::add-mask::$url"
+          [ -n "$url" ] && echo "::add-mask::$url" && printf '%s' "$url" > ../url.txt
           sed -E 's#https://[a-z0-9.-]+\.workers\.dev#<proxy address>#g; s#[a-z0-9-]+\.workers\.dev#<proxy address>#g' ../deploy.log
           [ "$status" = 0 ] && [ -n "$url" ] || exit 1
           sleep 5
@@ -66,3 +71,10 @@ jobs:
             echo "answer text: $(head -c 200 ../tile.json)"
             exit 1
           fi
+
+      - name: Measure how often the watch route answers
+        if: ${{ !cancelled() && inputs.measure_minutes > 0 }}
+        timeout-minutes: 25
+        run: |
+          [ -s url.txt ] || { echo "no proxy address (deploy failed?)"; exit 1; }
+          PROXY_URL=$(cat url.txt) node proxy/measure.mjs ${{ inputs.measure_minutes }}

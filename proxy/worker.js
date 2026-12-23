@@ -65,6 +65,9 @@ export default {
   },
 };
 
+// waits before the 2nd and 3rd try of the watch route's feed request; a Retry-After over the cap is not waited for
+export const watchRetry = {waitsMs: [800, 1600], maxRetryAfterMs: 3000};
+
 // the watch's live tile for the square whose south-west corner is lat, lon (whole degrees)
 export async function watchTile(lat, lon, cors, ctx) {
   if (lat < -90 || lat > 89 || lon < -180 || lon > 179) return new Response('out of range', {status: 400, headers: cors});
@@ -75,18 +78,33 @@ export async function watchTile(lat, lon, cors, ctx) {
     if (hit) return hit;
   }
   const c = tileCircle(lat, lon);
-  let json;
-  try {
-    const upstream = await fetch(`${WATCH_FEED}/point/${c.lat}/${c.lon}/${c.nm}`, {
-      headers: {'User-Agent': 'liveglobe-proxy', Accept: 'application/json'},
-    });
-    if (!upstream.ok) {
+  // adsb.lol rate-limits by load and Cloudflare's outgoing addresses are shared, so a 429 (or a 5xx, or no
+  // answer) is asked again after a short wait, up to watchRetry.waitsMs.length more times. The tries are
+  // reported in X-Feed-Tries so the measurement can tell first-try answers from retried ones.
+  let json; let last = 'feed unreachable'; let tries = 0;
+  for (;;) {
+    tries += 1;
+    let retryAfterMs = 0;
+    try {
+      const upstream = await fetch(`${WATCH_FEED}/point/${c.lat}/${c.lon}/${c.nm}`, {
+        headers: {'User-Agent': 'liveglobe-proxy', Accept: 'application/json'},
+      });
+      if (upstream.ok) { json = await upstream.json(); break; }
       const why = (await upstream.text().catch(() => '')).slice(0, 120).replace(/\s+/g, ' ');
-      return new Response(`feed ${upstream.status} ${why}`, {status: 502, headers: cors});
+      last = `feed ${upstream.status} ${why}`;
+      if (upstream.status !== 429 && upstream.status < 500) break;          // a 4xx other than 429: asking again won't help
+      retryAfterMs = 1000 * Number(upstream.headers.get('Retry-After')) || 0;
+    } catch (e) {
+      last = 'feed unreachable';
     }
-    json = await upstream.json();
-  } catch (e) {
-    return new Response('feed unreachable', {status: 502, headers: cors});
+    const wait = watchRetry.waitsMs[tries - 1];
+    if (wait === undefined || retryAfterMs > watchRetry.maxRetryAfterMs) break;
+    await new Promise((r) => setTimeout(r, Math.max(wait, retryAfterMs)));
+  }
+  if (json === undefined) {
+    const h = new Headers(cors);
+    h.set('X-Feed-Tries', String(tries));
+    return new Response(last, {status: 502, headers: h});
   }
   const now = Date.now() / 1000;
   const aircraft = [];
@@ -97,6 +115,7 @@ export async function watchTile(lat, lon, cors, ctx) {
   const headers = new Headers(cors);
   headers.set('Content-Type', 'application/json');
   headers.set('Cache-Control', `public, max-age=${TTL_SECONDS}`);
+  headers.set('X-Feed-Tries', String(tries));
   const response = new Response(JSON.stringify(oneTile(lat, lon, now, aircraft)), {status: 200, headers});
   if (cache) ctx?.waitUntil(cache.put(key, response.clone()));
   return response;
