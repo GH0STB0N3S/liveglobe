@@ -42,7 +42,7 @@ after(() => { globalThis.fetch = realFetch; });
 import {tiles, tileName, tileCircle, oneTile, feedPlane} from '../scripts/watch-slim.mjs';
 
 test('watch tile: asks the feed for the square\'s centre only, answers the watch\'s tile format', async () => {
-  const feed = {aircraft: [
+  const feed = {ac: [
     {hex: 'a1', flight: 'AAL12 ', t: 'B738', lat: 36.4, lon: -86.6, alt_baro: 31000, gs: 450, track: 90},
     {hex: 'a2', flight: 'FAR', t: 'C172', lat: 30.0, lon: -80.0, alt_baro: 3000, gs: 100, track: 0},
     {hex: 'a3', lat: 36.5, lon: -86.5, alt_baro: 'ground', gs: 0, dbFlags: 1},
@@ -53,12 +53,12 @@ test('watch tile: asks the feed for the square\'s centre only, answers the watch
   const res = await worker.fetch(req('/watch/t36_-87.json'));
   assert.equal(res.status, 200);
   const c = tileCircle(36, -87);
-  assert.equal(asked, `https://opendata.adsb.fi/api/v2/lat/36.5/lon/-86.5/dist/${c.nm}`);
+  assert.equal(asked, `https://api.adsb.lol/v2/point/36.5/-86.5/${c.nm}`);
   const body = await res.json();
   assert.ok(Math.abs(body.n - Date.now() / 1000) < 5, 'stamped now');
   assert.deepEqual(body.a.map((p) => p[0]), ['AAL12', 'A3']);
   assert.equal(body.a[1][7], 1, 'military flag kept');
-  assert.deepEqual(body, tiles(body.n, feed.aircraft.map(feedPlane).filter(Boolean)).get(tileName(36, -87)),
+  assert.deepEqual(body, tiles(body.n, feed.ac.map(feedPlane).filter(Boolean)).get(tileName(36, -87)),
     'the same tile the data branch would hold for the same planes');
 });
 

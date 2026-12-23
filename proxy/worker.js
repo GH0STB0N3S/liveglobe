@@ -7,9 +7,12 @@
 // ago instead of a snapshot up to 13 minutes old. The request names only the 1 x 1 degree square, as the
 // data branch download does; the feed is asked for the square's centre, so it never sees anything about the
 // person. Nothing is logged.
+// The watch route asks adsb.lol (ODbL), not adsb.fi: adsb.fi (and airplanes.live) answer Cloudflare Workers
+// with 403, checked 2026-12-23 with a browser User-Agent too; adsb.lol answered.
 import {feedPlane, oneTile, tileCircle} from '../scripts/watch-slim.mjs';
 
 const UPSTREAM = 'https://opendata.adsb.fi/api';
+const WATCH_FEED = 'https://api.adsb.lol/v2';
 const WATCH = /^\/watch\/t(-?\d{1,3})_(-?\d{1,3})\.json$/;
 const POINT = /^\/v2\/point\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(\d{1,3})$/;
 const TTL_SECONDS = 20;
@@ -25,7 +28,6 @@ export default {
     if (request.method !== 'GET') return new Response('method not allowed', {status: 405, headers: cors});
 
     const {pathname} = new URL(request.url);
-    if (pathname === '/diag-feeds') return diagFeeds(cors);     // TEMPORARY: which feeds answer Cloudflare
     const w = WATCH.exec(pathname);
     if (w) return watchTile(Number(w[1]), Number(w[2]), cors, ctx);
     const m = POINT.exec(pathname);
@@ -75,7 +77,7 @@ export async function watchTile(lat, lon, cors, ctx) {
   const c = tileCircle(lat, lon);
   let json;
   try {
-    const upstream = await fetch(`${UPSTREAM}/v2/lat/${c.lat}/lon/${c.lon}/dist/${c.nm}`, {
+    const upstream = await fetch(`${WATCH_FEED}/point/${c.lat}/${c.lon}/${c.nm}`, {
       headers: {'User-Agent': 'liveglobe-proxy', Accept: 'application/json'},
     });
     if (!upstream.ok) {
@@ -88,7 +90,7 @@ export async function watchTile(lat, lon, cors, ctx) {
   }
   const now = Date.now() / 1000;
   const aircraft = [];
-  for (const raw of json?.aircraft ?? []) {
+  for (const raw of json?.ac ?? json?.aircraft ?? []) {
     const a = feedPlane(raw);
     if (a) aircraft.push(a);
   }
@@ -98,29 +100,4 @@ export async function watchTile(lat, lon, cors, ctx) {
   const response = new Response(JSON.stringify(oneTile(lat, lon, now, aircraft)), {status: 200, headers});
   if (cache) ctx?.waitUntil(cache.put(key, response.clone()));
   return response;
-}
-
-// TEMPORARY: asks each feed once for a fixed point (New York, 30 nm) and says what came back
-async function diagFeeds(cors) {
-  const BROWSER = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
-  const tries = [
-    ['adsb.fi, liveglobe UA', 'https://opendata.adsb.fi/api/v2/lat/40.5/lon/-73.5/dist/30', {'User-Agent': 'liveglobe-proxy', Accept: 'application/json'}],
-    ['adsb.fi, no headers', 'https://opendata.adsb.fi/api/v2/lat/40.5/lon/-73.5/dist/30', {}],
-    ['adsb.fi, browser UA', 'https://opendata.adsb.fi/api/v2/lat/40.5/lon/-73.5/dist/30', {'User-Agent': BROWSER, Accept: 'application/json'}],
-    ['adsb.lol', 'https://api.adsb.lol/v2/point/40.5/-73.5/30', {'User-Agent': 'liveglobe-proxy', Accept: 'application/json'}],
-    ['airplanes.live', 'https://api.airplanes.live/v2/point/40.5/-73.5/30', {'User-Agent': 'liveglobe-proxy', Accept: 'application/json'}],
-  ];
-  const out = [];
-  for (const [name, url, headers] of tries) {
-    try {
-      const r = await fetch(url, {headers});
-      const text = await r.text();
-      let n = null;
-      try { const j = JSON.parse(text); n = (j.aircraft ?? j.ac ?? []).length; } catch (e) { n = null; }
-      out.push({name, status: r.status, planes: n, start: n == null ? text.slice(0, 100).replace(/\s+/g, ' ') : ''});
-    } catch (e) {
-      out.push({name, error: String(e)});
-    }
-  }
-  return new Response(JSON.stringify(out, null, 1), {headers: {...cors, 'Content-Type': 'application/json'}});
 }
