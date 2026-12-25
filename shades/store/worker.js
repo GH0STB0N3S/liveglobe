@@ -3,7 +3,7 @@
 //   GET  /watch           (watch key)     the status and what to show
 //   POST /status          (assistant key) {"state": "...", "card": {...}}
 //   POST /photo?title=&note=  (assistant key) a JPEG; only the small filtered picture is kept
-//   GET  /i/<id>.png      the filtered picture; the id is random and changes with every photo
+//   GET  /picture         (watch key)     the filtered picture, as rows of letters
 // This file is public: it holds only SHA-256 fingerprints of the two random 256-bit keys.
 import {filterPhoto} from './filter.js';
 
@@ -51,13 +51,12 @@ export class ShadesStore {
 
   async fetch(request) {
     const {pathname, searchParams} = new URL(request.url);
-    const pic = /^\/i\/([0-9a-f]{32})\.png$/.exec(pathname);
-    if (pic) return request.method === 'GET' ? this.picture(pic[1]) : json({error: 'GET only'}, 405);
-    const want = pathname === '/watch' ? ['GET', this.keys.watch] : ['POST', this.keys.assistant];
+    const want = pathname === '/watch' || pathname === '/picture' ? ['GET', this.keys.watch] : ['POST', this.keys.assistant];
     const sent = /^Bearer ([0-9a-f]{64})$/.exec(request.headers.get('Authorization') || '');
     if (!sent || await sha256(sent[1]) !== want[1]) return json({error: 'wrong or missing key'}, 401);
     if (request.method !== want[0]) return json({error: want[0] + ' only'}, 405);
     if (pathname === '/watch') return this.watch();
+    if (pathname === '/picture') return this.picture();
     if (pathname === '/status') return this.status(request);
     if (pathname === '/photo') return this.photo(request, searchParams);
     return json({error: 'not found'}, 404);
@@ -97,30 +96,30 @@ export class ShadesStore {
     if (Number(request.headers.get('Content-Length')) > MAX_JPEG) return json({error: 'over 3 MB'}, 413);
     const bytes = new Uint8Array(await request.arrayBuffer());
     if (bytes.length > MAX_JPEG) return json({error: 'over 3 MB'}, 413);
-    let png;
-    try { png = await filterPhoto(bytes); } catch (e) { return json({error: 'photo refused: ' + e.message}, 400); }
-    const id = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
-    await this.db.put('png', {id, png, at: this.now()});
-    await this.show({photo: {i: id, t: clean(q.get('title'), 12), l: clean(q.get('note'), 14)}});
+    let rows;
+    try { rows = await filterPhoto(bytes); } catch (e) { return json({error: 'photo refused: ' + e.message}, 400); }
+    await this.db.put('picture', rows);
+    await this.show({photo: {t: clean(q.get('title'), 12), l: clean(q.get('note'), 14)}});
     await this.db.put('state', {state: 'idle', at: this.now()});
-    return json({ok: true, bytes: png.length});
+    return json({ok: true});
   }
 
   // the newest thing to show replaces the last one; the alarm deletes it
   async show(what) {
     const n = ((await this.db.get('count')) || 0) + 1;
     await this.db.put('count', n);
-    if (!what.photo) await this.db.delete('png');
+    if (!what.photo) await this.db.delete('picture');
     await this.db.put('show', {...what, n, at: this.now()});
     await this.db.setAlarm(this.now() + KEEP_S * 1000);
   }
 
-  async alarm() { await this.db.delete('show'); await this.db.delete('png'); await this.db.delete('state'); }
+  async alarm() { await this.db.delete('show'); await this.db.delete('picture'); await this.db.delete('state'); }
 
-  async picture(id) {
-    const p = await this.db.get('png');
-    if (!p || p.id !== id || this.now() - p.at >= KEEP_S * 1000) return new Response('gone', {status: 404});
-    return new Response(p.png, {headers: {'Content-Type': 'image/png', 'Cache-Control': 'no-store'}});
+  async picture() {
+    const show = await this.db.get('show');
+    const rows = await this.db.get('picture');
+    if (!show?.photo || !rows || this.now() - show.at >= KEEP_S * 1000) return json({error: 'no picture'}, 404);
+    return json({n: show.n, r: rows});
   }
 }
 

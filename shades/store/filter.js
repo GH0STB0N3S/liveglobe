@@ -1,13 +1,11 @@
-// The hologram and retro pixel filter: a photo becomes a 192 x 132 picture in the watch's own 64 colours. Big 2 x 2
-// pixels, everything in cyan by brightness except warm strong colours, which stay yellow and orange; dark scan lines
-// and one shifted strip on top.
+// The hologram and retro pixel filter: a photo becomes 96 x 66 big pixels, each one of ten of the watch's own colours.
+// Everything turns cyan by brightness, except warm strong colours, which stay yellow and orange. The watch paints the
+// blocks itself and adds the dark scan lines, so the picture never goes through anyone else's picture service.
 import {decode} from './jpeg.js';
 
-export const W = 192, H = 132;
-const PAL = [[0, 0, 0], [0, 85, 85], [0, 170, 170], [85, 255, 255], [170, 85, 0], [255, 170, 0], [255, 255, 0],
-  [255, 255, 170], [170, 0, 0], [255, 85, 0]];
-const down = v => Math.max(0, v - 85);
-const COLOURS = [...PAL, ...PAL.map(c => c.map(down))];     // the second half is the first under a scan line
+export const W = 96, H = 66;
+// A black, B dark cyan, C cyan, D light cyan, E brown, F orange, G yellow, H pale yellow, I dark red, J red-orange
+// (the same list is in the watch app: fenix8-face, shades/app/source/Picture.mc)
 
 // width and height from the JPEG's own header, so a huge picture is refused before it is unpacked
 export function jpegSize(b) {
@@ -30,12 +28,12 @@ export async function filterPhoto(bytes) {
   if (size.width < 32 || size.height < 32) throw new Error('too small');
   if (size.width * size.height > 4e6) throw new Error('over 4 megapixels, shrink it to 1600 across');
   const img = decode(bytes, {useTArray: true, maxResolutionInMP: 5, maxMemoryUsageInMB: 90});
-  return png(paint(img));
+  return paint(img);
 }
 
-// palette numbers for every pixel of the finished picture
+// one letter for every big pixel, a string for each row
 export function paint({width, height, data}) {
-  const w = W / 2, h = H / 2;
+  const w = W, h = H;
   const cw = Math.min(width, height * W / H), ch = cw * H / W;
   const x0 = (width - cw) / 2, y0 = (height - ch) / 2;
   const rgb = new Float32Array(w * h * 3), lum = new Float32Array(w * h);
@@ -58,6 +56,14 @@ export function paint({width, height, data}) {
   const sorted = Float32Array.from(lum).sort();
   const lo = sorted[Math.floor(sorted.length * 0.04)], hi = sorted[Math.floor(sorted.length * 0.97)];
   const span = Math.max(24, hi - lo);
+  // how much brighter a pixel is than the 7 x 7 around it: petals and edges inside a bright thing
+  const local = (x, y) => {
+    let sum = 0, n = 0;
+    for (let j = Math.max(0, y - 3); j <= Math.min(h - 1, y + 3); j++) {
+      for (let i = Math.max(0, x - 3); i <= Math.min(w - 1, x + 3); i++) { sum += lum[j * w + i]; n++; }
+    }
+    return lum[y * w + x] - sum / n;
+  };
   const small = new Uint8Array(w * h);
   for (let o = 0; o < small.length; o++) {
     const r = rgb[o * 3], g = rgb[o * 3 + 1], b = rgb[o * 3 + 2];
@@ -67,44 +73,23 @@ export function paint({width, height, data}) {
     if (r === mx && d > 0.55 * mx && mx > 110 && g >= b && 60 * (g - b) / d <= 62) {
       const hue = 60 * (g - b) / d;
       if (hue < 16) small[o] = mx > 170 ? 9 : 8;
-      else small[o] = t > 1.02 ? 7 : t > 0.72 ? (hue > 38 ? 6 : 5) : t > 0.42 ? 5 : 4;
+      else {
+        const q = local(o % w, Math.floor(o / w)), top = hue > 38 && t > 0.6 ? 6 : 5;
+        small[o] = t < 0.42 ? 4 : q > 16 && top === 6 ? 7 : q > -8 ? top : q > -24 ? 5 : 4;
+      }
     } else small[o] = t < 0.22 ? 0 : t < 0.52 ? 1 : t < 0.82 ? 2 : 3;
   }
-  const out = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) {
-    const shift = y >= 16 && y < 20 ? 6 : 0;
-    const line = y % 4 === 3 ? PAL.length : 0;
-    for (let x = 0; x < W; x++) out[y * W + (x + shift) % W] = small[(y >> 1) * w + (x >> 1)] + line;
+  const R = 7;        // round corners, to sit inside the watch's round-cornered frame
+  const corner = (x, y) => (R - Math.min(x, w - 1 - x) - 0.5) ** 2 + (R - Math.min(y, h - 1 - y) - 0.5) ** 2 > R * R
+    && Math.min(x, w - 1 - x) < R && Math.min(y, h - 1 - y) < R;
+  const rows = [];
+  for (let y = 0; y < h; y++) {
+    const shift = y === 8 || y === 9 ? 3 : 0;      // one strip slips sideways
+    let row = '';
+    for (let x = 0; x < w; x++) {
+      row += String.fromCharCode(65 + (corner(x, y) ? 0 : small[y * w + (x - shift + w) % w]));
+    }
+    rows.push(row);
   }
-  return out;
-}
-
-const CRC = new Uint32Array(256).map((_, n) => {
-  for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1;
-  return n;
-});
-function chunk(type, body) {
-  const out = new Uint8Array(body.length + 12), v = new DataView(out.buffer);
-  v.setUint32(0, body.length);
-  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
-  out.set(body, 8);
-  let c = 0xFFFFFFFF;
-  for (let i = 4; i < body.length + 8; i++) c = CRC[(c ^ out[i]) & 255] ^ (c >>> 8);
-  v.setUint32(body.length + 8, ~c >>> 0);
-  return out;
-}
-
-export async function png(px) {
-  const raw = new Uint8Array((W + 1) * H);
-  for (let y = 0; y < H; y++) raw.set(px.subarray(y * W, (y + 1) * W), y * (W + 1) + 1);
-  const z = new Uint8Array(await new Response(new Blob([raw]).stream()
-    .pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
-  const head = new Uint8Array(13), v = new DataView(head.buffer);
-  v.setUint32(0, W); v.setUint32(4, H); head[8] = 8; head[9] = 3;
-  const parts = [Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10), chunk('IHDR', head),
-    chunk('PLTE', Uint8Array.from(COLOURS.flat())), chunk('IDAT', z), chunk('IEND', new Uint8Array(0))];
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
+  return rows;
 }

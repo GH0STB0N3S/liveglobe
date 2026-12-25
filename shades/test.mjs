@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {inflateSync} from 'node:zlib';
 import {ShadesStore, sha256, clean, cleanCard, KEYS, KEEP_S} from './store/worker.js';
 import door from './site/public/_worker.js';
-import {jpegSize, paint, png, W, H} from './store/filter.js';
+import {jpegSize, paint, W, H} from './store/filter.js';
 
 const WK = 'a'.repeat(64), AK = 'b'.repeat(64);
 const keys = {watch: await sha256(WK), assistant: await sha256(AK)};
@@ -63,29 +62,24 @@ test('text the watch cannot draw is dropped', () => {
   assert.equal(clean('héllo 😀 {x}|~', 20), 'HELLO X');
   assert.equal(cleanCard({rows: [null, 3]}), null);
 });
-test('the picture has a valid palette PNG in watch colours, and a card replaces it', async () => {
+test('the picture is rows of letters for the watch, and a card replaces it', async () => {
   const px = new Uint8Array(320 * 240 * 4);
   for (let i = 0; i < 320 * 240; i++) px.set(i % 320 < 160 ? [250, 210, 20, 255] : [30, 90, 40, 255], i * 4);
-  const out = await png(paint({width: 320, height: 240, data: px}));
-  const v = new DataView(out.buffer);
-  assert.equal(v.getUint32(16), W); assert.equal(v.getUint32(20), H);
-  let at = 8, pal, raw;
-  while (at < out.length) {
-    const n = v.getUint32(at), type = String.fromCharCode(...out.subarray(at + 4, at + 8));
-    if (type === 'PLTE') pal = out.subarray(at + 8, at + 8 + n);
-    if (type === 'IDAT') raw = inflateSync(out.subarray(at + 8, at + 8 + n));
-    at += n + 12;
-  }
-  assert.ok(pal.every(c => c % 85 === 0));
-  assert.equal(raw.length, (W + 1) * H);
-  const t = make(), id = 'c'.repeat(32);
-  await t.s.db.put('png', {id, png: out, at: t.clock.t});
-  await t.s.show({photo: {i: id, t: 'A', l: ''}});
-  assert.equal((await t.watch()).p.i, id);
-  assert.equal((await t.ask(`/i/${id}.png`)).headers.get('Content-Type'), 'image/png');
-  assert.equal((await t.ask(`/i/${'d'.repeat(32)}.png`)).status, 404);
+  const rows = paint({width: 320, height: 240, data: px});
+  assert.equal(rows.length, H);
+  assert.ok(rows.every(r => r.length === W && /^[A-J]+$/.test(r)));
+  assert.match(rows[33].slice(5, 40), /^[E-H]+$/, 'yellow stays warm');
+  assert.match(rows[33].slice(56, 90), /^[A-D]+$/, 'green turns cyan');
+  assert.equal(rows[0][0] + rows[0][W - 1] + rows[H - 1][0] + rows[H - 1][W - 1], 'AAAA');
+  const t = make();
+  assert.equal((await t.ask('/picture', 'GET', WK)).status, 404);
+  await t.s.db.put('picture', rows);
+  await t.s.show({photo: {t: 'A', l: ''}});
+  assert.equal((await t.ask('/picture')).status, 401);
+  assert.equal((await t.ask('/picture', 'GET', AK)).status, 401);
+  assert.deepEqual(await (await t.ask('/picture', 'GET', WK)).json(), {n: 1, r: rows});
   await t.ask('/status', 'POST', AK, say({state: 'idle', card: {title: 'x'}}));
-  assert.equal((await t.ask(`/i/${id}.png`)).status, 404);
+  assert.equal((await t.ask('/picture', 'GET', WK)).status, 404);
   assert.equal((await t.watch()).p, undefined);
 });
 test('a huge or broken JPEG is refused from its header', () => {
@@ -96,5 +90,5 @@ test('a huge or broken JPEG is refused from its header', () => {
 test('the public door passes only the known paths', async () => {
   const env = {STORE: {idFromName: x => x, get: () => ({fetch: () => new Response('in')})}};
   const at = async p => (await door.fetch(new Request('https://x' + p), env)).status;
-  assert.deepEqual([await at('/watch'), await at('/status'), await at('/'), await at('/i/x.png')], [200, 200, 404, 404]);
+  assert.deepEqual([await at('/watch'), await at('/status'), await at('/'), await at('/i')], [200, 200, 404, 404]);
 });
