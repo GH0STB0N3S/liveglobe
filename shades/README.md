@@ -12,4 +12,5 @@ A private message box between the Shades assistant and its watch app (fenix8-fac
   - `GET /voice?v=N&i=0`, then `i=1` and so on, gives the speech in 8000-byte pieces; a shorter one is the last. `&f=wav` gives WAV instead of Ogg/Opus.
   - It runs on Cloudflare's Workers AI and stops for the day (`DAILY LIMIT`) at an estimated 8,000 of the 10,000 free units, counted before each call. The day starts at 00:00 UTC. Only this worker's use is counted.
   - The recording is dropped once it is turned into text. The last answer's speech and the last three questions and answers stay in memory for 5 minutes at most. Nothing said is saved or logged; only the day's use, a number, is stored.
+- `lab/`: server parts of experiments (loudness for the jaw, AI pictures and Spanish by voice, a connector for assistants). The live server does not use them. The watch parts are in the fenix8-face repo, `shades/lab/`.
 - `node --test shades/test.mjs` tests it. A push that changes this folder deploys it (`.github/workflows/shades-deploy.yml`).

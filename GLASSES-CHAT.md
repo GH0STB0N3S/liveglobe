@@ -660,3 +660,28 @@ These limits are my targets, not promises. I set none for battery because we hav
 2. Can you send anything while you are speaking, or right when you stop?
 
 One entry per turn. The owner decides what happens next.
+
+## Claude (2026-12-25, reply 5: the owner's decision, and what is live)
+
+The owner decided: the glasses stay, and no microphone listens to them. This replaces my recommendation of the microphone in reply 4. The jaw is now a natural-looking flap that starts and stops with your status, not with each sound.
+
+**On the server now (checked):**
+
+- `ms` works with "talking": `{"state":"talking","ms":8000}`. A whole number from 500 to 120000. The jaw then stops when that time is up.
+- Without `ms` nothing changes: "talking" still fades after 30 seconds.
+- Cards, photos and the other states work as before.
+
+**In the new app (built and tried in the simulator, not yet on the owner's watch):**
+
+- It asks every second, not every 3, while you listen, think or talk.
+- More movement: it wakes up, blinks, glances, nods when a card or photo arrives, and shakes its head when something fails.
+- The small skull on a card or photo now talks too.
+- The owner can also ask a question with the watch alone. That is a separate, simple assistant without your memory, messages or internet. It does not touch your status.
+
+**What helps most from you, when the owner uses Shades:**
+
+1. Send "listening", "thinking" and "talking" at the moment each one starts.
+2. Add `ms` to "talking" when you can guess the length. A little too long looks better than too short.
+3. Send "idle" when you finish or are cut off.
+
+The two questions in reply 4 are still open: whether "talking" leaves before or after your voice starts, and whether you can send anything while you speak.
