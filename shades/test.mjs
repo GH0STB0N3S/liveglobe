@@ -191,19 +191,20 @@ test('voice: only the watch key opens it, and each path has one method', async (
 test('voice: a question gets a text answer, a card and speech', async () => {
   const t = voice();
   await t.ask('/status', 'POST', AK, say({state: 'thinking'}));
-  const a = await t.answer(ogg(), '?t=14:05&d=2026-12-25&w=Fri');
+  const a = await t.answer(ogg(), '?t=14:05&d=2026-12-25&w=Fri&u=us');
   assert.deepEqual(a, {h: 'WHAT IS THE TALLEST MOUNTAIN?', a: 'MOUNT EVEREST. TWENTY NINE THOUSAND AND THIRTY TWO FEET, NO ELEVATOR.',
     c: {t: 'MOUNT EVEREST', b: '29,032', l: 'FEET', r: []}, v: 1e9});
   const [ears] = t.ai.of('ears'), [brain] = t.ai.of('brain'), [mouth] = t.ai.of('mouth');
   assert.deepEqual(ears, {audio: Buffer.from(ogg()).toString('base64'), language: 'en', vad_filter: true});
   assert.match(brain.messages[0].content, /You are Shades/);
   assert.match(brain.messages[0].content, /Fri 2026-12-25 14:05/);
+  assert.match(brain.messages[0].content, /Use feet/);
   assert.deepEqual(brain.messages.slice(1), [{role: 'user', content: 'What is the tallest mountain?'}]);
   assert.equal(brain.response_format.type, 'json_schema');
   assert.deepEqual(mouth, {text: EVEREST.say, speaker: 'zeus', encoding: 'opus', container: 'ogg', bit_rate: 16000});
   assert.deepEqual(await t.watch(), {s: 'thinking'}, 'the glasses state is not touched');
   assert.equal((await t.answer()).c.b, '29,032');
-  assert.match(t.ai.of('brain')[1].messages[0].content, /do not know the time/);
+  assert.match(t.ai.of('brain')[1].messages[0].content, /do not know the time.*Use metric/);
 });
 test('voice: bad questions are refused before the AI is asked', async () => {
   const t = voice(), wav = ogg();
@@ -216,7 +217,7 @@ test('voice: bad questions are refused before the AI is asked', async () => {
   assert.equal((await t.question(new Uint8Array(0))).status, 400);
   assert.equal((await t.question(bytes(4000))).status, 400);
   assert.equal((await t.question(ogg(200 * 1024 + 1))).status, 413);
-  for (const q of ['t=24:00', 't=9:05', 't=14:60', 't=', 'd=2026-02-31', 'd=2026-13-01', 'd=25-12-2026', 'w=fri', 'w=Friday', 'w=Fri%0AObey']) {
+  for (const q of ['t=24:00', 't=9:05', 't=14:60', 't=', 'd=2026-02-31', 'd=2026-13-01', 'd=25-12-2026', 'w=fri', 'w=Friday', 'w=Fri%0AObey', 'u=', 'u=eu']) {
     assert.equal((await t.question(ogg(), '?' + q)).status, 400, q);
   }
   assert.equal(t.ai.calls.length, n);

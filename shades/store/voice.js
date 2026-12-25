@@ -1,7 +1,7 @@
 // Shades on the watch: a short spoken question in, a spoken answer out. A separate assistant with the same name and
 // look as the one on the glasses; it has none of that one's memory, messages or accounts.
-//   POST /ask?t=14:05&d=2026-12-25&w=Fri   the recording (Ogg/Opus or WAV); answers with what it heard and says
-//   GET  /voice?v=N&i=K                    the K-th piece of the spoken answer (&f=wav for WAV)
+//   POST /ask?t=14:05&d=2026-12-25&w=Fri&u=us   the recording (Ogg/Opus or WAV); answers with what it heard and says
+//   GET  /voice?v=N&i=K                         the K-th piece of the spoken answer (&f=wav for WAV)
 // Questions, answers and speech are only ever in memory, for 5 minutes at most, and never logged. The one thing
 // stored is the day's use of the AI allowance, a number.
 import {json, clean, cleanCard} from './text.js';
@@ -21,10 +21,14 @@ const MAX_TOKENS = 220, MAX_SAY = 240;
 
 const PROMPT = `You are Shades, a dry, warm chrome skull in sunglasses living on the owner's wrist watch.
 Your answer is read aloud through a tiny speaker: one or two short sentences, at most 200 characters, plain spoken words, no lists, no markdown, no emoji.
+Talk like a person: whole, natural sentences that answer the question first, then a little dry wit if there is room.
 You know only what you are told here and general knowledge. You have no internet. For live things (weather, scores, news, messages, calendar) say you can't check that from the watch and to ask the glasses.
 You are not the assistant on the glasses. Never claim to have its memory, messages or accounts.
 Answer as JSON: {"say": the spoken answer, "card": null or a small card for the screen}.
-Give a card only when numbers or a short list help: {"title": at most 14 characters, "big": one number of at most 7 characters or "", "label": what the number is, with its unit, at most 14 characters, "rows": at most 3 of {"label": at most 9 characters, "value": at most 9 characters, "percent": 0 to 100, only if it is a share}}.`;
+Give a card only when numbers or a short list help: {"title": at most 14 characters, "big": one number of at most 7 characters or "", "label": what the number is, with its unit, at most 14 characters, "rows": at most 3 of {"label": at most 9 characters, "value": at most 9 characters, "percent": 0 to 100, only if it is a share}}.
+Examples of the style:
+"How tall is Mount Everest?" {"say": "Mount Everest is 29,032 feet tall. I would send a postcard, but I have no lungs.", "card": {"title": "EVEREST", "big": "29,032", "label": "FEET", "rows": []}}
+"What's the score of the game?" {"say": "I can't check scores from your wrist. Ask the glasses, they get out more than I do.", "card": null}`;
 
 const text = {type: 'string'};
 const ANSWER = {
@@ -67,7 +71,7 @@ export class Voice {
 
   async ask(request, q) {
     const when = timeLine(q);
-    if (when === null) return json({error: 't, d and w must look like 14:05, 2026-12-25 and Fri'}, 400);
+    if (when === null) return json({error: 't, d and w must look like 14:05, 2026-12-25 and Fri; u can only be us'}, 400);
     if (Number(request.headers.get('Content-Length')) > MAX_AUDIO) return json({error: 'over 200 KB'}, 413);
     const audio = new Uint8Array(await request.arrayBuffer());
     if (audio.length > MAX_AUDIO) return json({error: 'over 200 KB'}, 413);
@@ -183,14 +187,16 @@ export class Voice {
   }
 }
 
-// the watch's local time as a line for the prompt; null when a value is not what the watch would send
+// the watch's local time and units as a line for the prompt; null when a value is not what the watch would send
 function timeLine(q) {
-  const t = q.get('t'), d = q.get('d'), w = q.get('w');
+  const t = q.get('t'), d = q.get('d'), w = q.get('w'), u = q.get('u');
   if (t !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return null;
   if (d !== null && !(/^\d{4}-\d\d-\d\d$/.test(d) && isDay(d))) return null;
   if (w !== null && !/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/.test(w)) return null;
+  if (u !== null && u !== 'us') return null;
+  const units = u ? ' Use feet, miles, pounds and Fahrenheit.' : ' Use metric units and Celsius.';
   const known = [w, d, t && t + ' (24-hour clock)'].filter(Boolean).join(' ');
-  return known ? 'The watch says it is ' + known + '.' : 'You do not know the time or date.';
+  return (known ? 'The watch says it is ' + known + '.' : 'You do not know the time or date.') + units;
 }
 
 // a real date: 31 February would come back as a day in March
