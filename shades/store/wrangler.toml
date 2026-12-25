@@ -1,0 +1,14 @@
+# The store has no address of its own (workers_dev = false): only the Pages project in ../site can reach it.
+name = "shades-store"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "ShadesStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ShadesStore"]

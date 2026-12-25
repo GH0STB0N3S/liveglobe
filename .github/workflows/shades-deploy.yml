@@ -1,0 +1,47 @@
+name: Deploy Shades server
+
+# The private message box between the Shades assistant and its watch app (shades/). Separate from the plane proxy.
+# This log is public: account names and addresses are cut out of it, and the keys are not here at all.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['shades/**', '.github/workflows/shades-deploy.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shades-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Server tests
+        run: node --test shades/test.mjs
+      - name: Deploy the store, then the door in front of it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "No CLOUDFLARE_API_TOKEN secret: nothing deployed."; exit 1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || unset CLOUDFLARE_ACCOUNT_ID
+          say() { sed -E 's#[a-zA-Z0-9.-]+\.workers\.dev#<address>#g; s#[^ ]+@[^ ]+#<email>#g; s#[0-9a-f]{32}#<id>#g; s#[^ ]*.s [Aa]ccount#<account>#g' "$1" | grep -iE 'error|code:|upload|deployed|success|permission|project|binding|complete' || true; }
+          set +e
+          (cd shades/store && npx --yes wrangler@4 deploy) > store.log 2>&1; a=$?
+          echo "store: $a"; say store.log
+          [ $a = 0 ] || exit 1
+          (cd shades/site && npx --yes wrangler@4 pages project create shades-link --production-branch main) > make.log 2>&1
+          echo "project: $? (1 is normal once it exists)"; say make.log
+          (cd shades/site && npx --yes wrangler@4 pages deploy --branch main --commit-dirty=true --commit-message shades) > site.log 2>&1; b=$?
+          echo "site: $b"; say site.log
+          grep -oE 'https://[a-z0-9.-]+\.pages\.dev' site.log | sort -u
+          exit $b
