@@ -1,62 +1,49 @@
 // Shades: what the assistant is doing right now, for one watch. Holds the latest status and the latest thing to
 // show (a card or a filtered photo), nothing older, and forgets it after 15 minutes. Nothing is logged.
 //   GET  /watch           (watch key)     the status and what to show
-//   POST /status          (assistant key) {"state": "...", "card": {...}}
+//   POST /status          (assistant key) {"state": "...", "card": {...}, "ms": how long a spoken answer lasts}
 //   POST /photo?title=&note=  (assistant key) a JPEG; only the small filtered picture is kept
 //   GET  /picture         (watch key)     the filtered picture, as rows of letters
+//   POST /ask, GET /voice (watch key)     the watch's own voice, see voice.js; it never touches the status above
 // This file is public: it holds only SHA-256 fingerprints of the two random 256-bit keys.
 import {filterPhoto} from './filter.js';
+import {json, clean, cleanCard} from './text.js';
+import {Voice} from './voice.js';
 
 export const KEYS = {
   watch: 'cd77cde319c34b8834af450b6160b113be22315dce6e0da111ed8429c45e2201',
   assistant: '904af0e8d85668ed4ce1b9c2a4047f3fe9090716513df0e4fe7fbb46f6720399',
 };
+// what the watch's key opens; everything else needs the assistant's key
+const WATCH = {'/watch': 'GET', '/picture': 'GET', '/voice': 'GET', '/ask': 'POST'};
 const STATES = ['idle', 'listening', 'thinking', 'talking'];
-export const STALE_S = 30;         // a status older than this counts as idle
+export const STALE_S = 30;         // a status older than this counts as idle, unless it said how long it lasts
 export const KEEP_S = 15 * 60;     // a card or photo is deleted after this
 const MAX_JPEG = 3 * 1024 * 1024;
-
-const json = (o, status = 200) => new Response(JSON.stringify(o), {
-  status, headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store'},
-});
 
 export async function sha256(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-// the watch's own letters only: capitals, digits, plain signs and the degree sign
-export function clean(v, max) {
-  if (v === undefined || v === null) return '';
-  return String(v).normalize('NFKD').toUpperCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u2013\u2014]/g, '-')
-    .replace(/[^\x20-\x5F\u00B0]/g, '').replace(/\s+/g, ' ').trim().slice(0, max).trim();
-}
-
-export function cleanCard(c) {
-  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
-  const rows = (Array.isArray(c.rows) ? c.rows : []).slice(0, 3).filter(r => r && typeof r === 'object').map(r => {
-    const p = typeof r.percent === 'number' && Number.isFinite(r.percent) ? r.percent : -1;
-    return [clean(r.label, 9), clean(r.value, 9), p < 0 ? -1 : Math.min(100, Math.round(p))];
-  }).filter(r => r[0] || r[1]);
-  const card = {t: clean(c.title, 14), b: clean(c.big, 7), l: clean(c.label, 14), r: rows};
-  return card.t || card.b || rows.length ? card : null;
-}
-
 export class ShadesStore {
-  constructor(ctx, env, keys = KEYS, now = () => Date.now()) {
+  constructor(ctx, env, keys = KEYS, now = () => Date.now(), after) {
     this.db = ctx.storage;
     this.keys = keys;
     this.now = now;
+    this.voice = new Voice(ctx.storage, env.AI, now, after);
   }
 
   async fetch(request) {
     const {pathname, searchParams} = new URL(request.url);
-    const want = pathname === '/watch' || pathname === '/picture' ? ['GET', this.keys.watch] : ['POST', this.keys.assistant];
+    const want = WATCH[pathname] ? [WATCH[pathname], this.keys.watch] : ['POST', this.keys.assistant];
     const sent = /^Bearer ([0-9a-f]{64})$/.exec(request.headers.get('Authorization') || '');
     if (!sent || await sha256(sent[1]) !== want[1]) return json({error: 'wrong or missing key'}, 401);
     if (request.method !== want[0]) return json({error: want[0] + ' only'}, 405);
     if (pathname === '/watch') return this.watch();
     if (pathname === '/picture') return this.picture();
+    if (pathname === '/ask') return this.voice.ask(request, searchParams);
+    if (pathname === '/voice') return this.voice.piece(searchParams);
     if (pathname === '/status') return this.status(request);
     if (pathname === '/photo') return this.photo(request, searchParams);
     return json({error: 'not found'}, 404);
@@ -66,8 +53,9 @@ export class ShadesStore {
     const st = await this.db.get('state');
     const show = await this.db.get('show');
     const now = this.now();
-    const fresh = st && now - st.at < STALE_S * 1000;
+    const fresh = st && now < (st.until ?? st.at + STALE_S * 1000);
     const out = {s: fresh ? st.state : 'idle'};
+    if (fresh && st.until) out.e = st.until - now;
     if (show && now - show.at < KEEP_S * 1000) {
       out.n = show.n;
       out.a = Math.round((now - show.at) / 1000);
@@ -83,12 +71,16 @@ export class ShadesStore {
     let b;
     try { b = JSON.parse(text); } catch { return json({error: 'not JSON'}, 400); }
     if (!b || !STATES.includes(b.state)) return json({error: 'state must be one of: ' + STATES.join(', ')}, 400);
+    if (b.ms !== undefined && !(Number.isInteger(b.ms) && b.ms >= 500 && b.ms <= 120000)) {
+      return json({error: 'ms must be a whole number from 500 to 120000'}, 400);
+    }
     if (b.card !== undefined) {
       const card = cleanCard(b.card);
       if (!card) return json({error: 'card needs a title, a big value or rows'}, 400);
       await this.show({card});
     }
-    await this.db.put('state', {state: b.state, at: this.now()});
+    const at = this.now();
+    await this.db.put('state', b.state === 'talking' && b.ms ? {state: b.state, at, until: at + b.ms} : {state: b.state, at});
     return json({ok: true});
   }
 
@@ -113,7 +105,12 @@ export class ShadesStore {
     await this.db.setAlarm(this.now() + KEEP_S * 1000);
   }
 
-  async alarm() { await this.db.delete('show'); await this.db.delete('picture'); await this.db.delete('state'); }
+  async alarm() {
+    await this.db.delete('show');
+    await this.db.delete('picture');
+    // an answer still being spoken keeps its state until its own end
+    if (!((await this.db.get('state'))?.until > this.now())) await this.db.delete('state');
+  }
 
   async picture() {
     const show = await this.db.get('show');

@@ -9,6 +9,10 @@ preview_urls = false
 name = "STORE"
 class_name = "ShadesStore"
 
+# Workers AI, for the watch's own voice (voice.js), which counts its use to stay inside the free daily allowance
+[ai]
+binding = "AI"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["ShadesStore"]
