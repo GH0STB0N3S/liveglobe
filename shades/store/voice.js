@@ -134,8 +134,9 @@ export class Voice {
   // starts the speech without waiting for it and returns its number, or 0 when the day's allowance has no room for it
   async startSpeech(say) {
     try { await this.reserve(cost.speak(say)); } catch { return 0; }
-    // numbered by the clock, so an old number stays wrong after a restart has emptied the memory
-    this.number = Math.max(this.number + 1, Math.floor(this.now() / 1000));
+    // numbered by the clock, so an old number stays wrong after a restart has emptied the memory; kept under 16 million,
+    // because the watch may read it as a Float
+    this.number = Math.max(this.number + 1, Math.floor(this.now() / 1000) % 1e7);
     const last = this.last = {v: this.number, say, ogg: this.speak(say, {encoding: 'opus', container: 'ogg', bit_rate: 16000})};
     this.after(FORGET_MS, () => { if (this.last === last) this.last = null; });
     return last.v;

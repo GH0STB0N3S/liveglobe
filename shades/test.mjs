@@ -193,7 +193,7 @@ test('voice: a question gets a text answer, a card and speech', async () => {
   await t.ask('/status', 'POST', AK, say({state: 'thinking'}));
   const a = await t.answer(ogg(), '?t=14:05&d=2026-12-25&w=Fri&u=us');
   assert.deepEqual(a, {h: 'WHAT IS THE TALLEST MOUNTAIN?', a: 'MOUNT EVEREST. TWENTY NINE THOUSAND AND THIRTY TWO FEET, NO ELEVATOR.',
-    c: {t: 'MOUNT EVEREST', b: '29,032', l: 'FEET', r: []}, v: 1e9});
+    c: {t: 'MOUNT EVEREST', b: '29,032', l: 'FEET', r: []}, v: 1});
   const [ears] = t.ai.of('ears'), [brain] = t.ai.of('brain'), [mouth] = t.ai.of('mouth');
   assert.deepEqual(ears, {audio: Buffer.from(ogg()).toString('base64'), language: 'en', vad_filter: true});
   assert.match(brain.messages[0].content, /You are Shades/);
@@ -256,6 +256,9 @@ test('voice: a wrong or old number is 404, a bad request 400', async () => {
   }
   const next = await t.answer();
   assert.equal(next.v, v + 1, 'a new number even within the same second');
+  const today = voice();
+  today.clock.t = Date.UTC(2026, 11, 25, 23);
+  assert.equal((await today.answer()).v, 8239600, 'by the clock, and small enough for a Float on the watch');
   assert.equal((await t.piece(v, 0)).status, 404);
   assert.equal((await t.piece(next.v, 0)).status, 200);
 });
@@ -294,7 +297,7 @@ test('voice: when a model fails', async () => {
   const deaf = voice({ears: boom});
   assert.deepEqual(await deaf.answer(), {h: '', a: '', v: 0, x: 'NO ANSWER'});
   const spare = voice({brain: boom});
-  assert.deepEqual(await spare.answer(), {h: 'WHAT IS THE TALLEST MOUNTAIN?', a: 'EVEREST.', v: 1e9});
+  assert.deepEqual(await spare.answer(), {h: 'WHAT IS THE TALLEST MOUNTAIN?', a: 'EVEREST.', v: 1});
   assert.deepEqual(spare.ai.calls.map(c => c.n), ['ears', 'brain', 'spare', 'mouth']);
   const none = voice({brain: boom, spare: boom});
   assert.deepEqual(await none.answer(), {h: 'WHAT IS THE TALLEST MOUNTAIN?', a: '', v: 0, x: 'NO ANSWER'});
