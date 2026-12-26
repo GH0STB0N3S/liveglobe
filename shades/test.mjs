@@ -1070,6 +1070,13 @@ test('sandbox: a new one comes to the watch, ready to run', async () => {
   assert.equal((await t.see())[1].sandboxes[0].watch, 'not yet');
   assert.deepEqual(await t.box('after=1'), [200, {n: 1}]);
   assert.equal((await t.see())[1].sandboxes[0].watch, 'has it');
+  let s = (await t.see())[1];
+  assert.ok(s.app && s.sandboxes[0].fetched && s.sandboxes[0].shown === null, 'fetched is not shown');
+  assert.equal((await t.out('/box?name=PING%20PONG', 'POST', WK, '{"shown":7}')).status, 200);
+  assert.equal((await t.see())[1].sandboxes[0].shown, null, 'another version was on the screen');
+  await t.out('/box?name=PING%20PONG', 'POST', WK, '{"shown":1}');
+  s = (await t.see())[1];
+  assert.equal(s.sandboxes[0].shown, s.now);
   assert.deepEqual(await t.box('list=1'), [200, {l: ['PING PONG']}]);
   const first = await t.box('name=PING%20PONG&most=100'), c = first[1].c;
   while (c.length < p.all) c.push(...(await t.box(`name=PING%20PONG&most=100&at=${c.length}`))[1].c);

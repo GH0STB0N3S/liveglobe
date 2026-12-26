@@ -8,7 +8,8 @@
 //   GET  /look/<code>.png      (no key; the code is random and good for an hour) the same picture, to show to somebody
 //   GET  /box?after=N          (watch key) the next change after number N; ?name=&at= a program from that place in its code;
 //                              ?name=&state=1 what it held; ?list=1 all names
-//   POST /box?name=            (watch key) {"tell": text}, {"save": state, "b": last change seen}, {"stopped": [why, where, n]}
+//   POST /box?name=            (watch key) {"tell": text}, {"save": state, "b": last change seen}, {"stopped": [why, where, n]},
+//                              {"shown": the change that brought the program}: it is on the screen
 import {json, clean} from './text.js';
 import {compile} from './sandbox/compile.js';
 import {Trial, tryOut, lineAt} from './sandbox/try.js';
@@ -20,6 +21,7 @@ const MAX_POST = 60000, LOOKS = 12, ACTS = 60;
 const VARIABLE = /^[A-Za-z_$][\w$]*$/;
 
 const refuse = (error, status = 400) => json({error}, status);
+const ASKED_MS = 60000;            // how exactly to remember when the watch asked last
 const when = at => new Date(at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
 export class Shelf {
@@ -30,7 +32,15 @@ export class Shelf {
   async keepIndex(ix) { this.known = ix; await this.db.put('boxes', ix); }
   async find(name) { const e = (await this.index()).list.find(e => e.name === name); return e && !e.gone ? e : null; }
   async names() { return (await this.index()).list.filter(e => !e.gone).map(e => e.name); }
-  async newer(n) { return (await this.index()).n > n; }
+  // the watch asks whether something is new, which it does only while the app is open
+  async newer(n) {
+    const now = this.now();
+    this.askedAt ??= (await this.db.get('box asked')) ?? 0;
+    if (now - this.askedAt >= ASKED_MS) { this.askedAt = now; await this.db.put('box asked', now); }
+    return (await this.index()).n > n;
+  }
+  // how far one has come. fetched: the watch has all of it; shown: this version was drawn on the screen
+  way(e, seen) { return {watch: e.n <= seen ? 'has it' : 'not yet', fetched: e.n <= seen && e.got ? when(e.got) : null, shown: e.shown ? when(e.shown) : null}; }
 
   // ---- the assistant ----
   async post(request, origin) {
@@ -92,7 +102,7 @@ export class Shelf {
     const bad = await this.give(box.sets, values, box.kinds, n);
     if (bad) return refuse(bad);
     await this.db.put('box ' + name, box);
-    await this.changed(ix, {...e, n});
+    await this.changed(ix, {...e, n, got: undefined});
     return json({ok: true, name});
   }
 
@@ -110,12 +120,13 @@ export class Shelf {
   async list(q, origin) {
     const ix = await this.index(), seen = (await this.db.get('box seen')) ?? 0;
     if (!q.has('name')) {
-      return json({sandboxes: ix.list.filter(e => !e.gone).map(e => ({name: e.name, made: when(e.at), stay: e.stay, watch: e.n <= seen ? 'has it' : 'not yet'}))});
+      const asked = (await this.db.get('box asked')) ?? 0;
+      return json({now: when(this.now()), app: asked ? when(asked) : null, sandboxes: ix.list.filter(e => !e.gone).map(e => ({name: e.name, made: when(e.at), stay: e.stay, ...this.way(e, seen)}))});
     }
     const name = clean(q.get('name'), 100), e = await this.find(name);
     if (!e) return this.unknown(name);
     const box = await this.db.get('box ' + name), held = await this.db.get('held ' + name);
-    return json({name, made: when(e.at), stay: e.stay, watch: e.n <= seen ? 'has it' : 'not yet', code: box.source, variables: box.kinds,
+    return json({name, made: when(e.at), stay: e.stay, ...this.way(e, seen), code: box.source, variables: box.kinds,
       ...(held && {saved: when(held.at), holds: plain(held.state, held.kinds)}), ...(box.told.length && {told: box.told}), ...(box.stops.length && {stopped: box.stops}),
       look: await this.look(name, origin)});
   }
@@ -171,7 +182,11 @@ export class Shelf {
     }
     let after = Number(q.get('after')) || 0;
     if (after > ix.n) after = 0;                           // a number of another server
-    if (after !== ((await this.db.get('box seen')) ?? 0)) await this.db.put('box seen', after);
+    if (after !== ((await this.db.get('box seen')) ?? 0)) {
+      await this.db.put('box seen', after);
+      const came = ix.list.filter(e => !e.gone && !e.got && e.n <= after);
+      if (came.length) { for (const e of came) e.got = this.now(); await this.keepIndex(ix); }
+    }
     // a watch that knows nothing yet gets what is new, not everything there is
     const next = ix.list.filter(e => e.n > after && (after > 0 || (!e.gone && this.now() - e.at < NEW_S * 1000))).sort((a, b) => a.n - b.n);
     if (!next.length) return json({n: ix.n});
@@ -203,6 +218,10 @@ export class Shelf {
       const {g, o, t, n} = b.save;
       if (!g || typeof g !== 'object' || !Array.isArray(o) || !o.every(Array.isArray) || !Number.isFinite(t) || !Number.isFinite(n) || bytes(b.save) > MOST_BYTES) return refuse('no state');
       await this.db.put('held ' + e.name, {state: {g, o, t, n, b: Number(b.b) || 0}, kinds: box.kinds, at: this.now()});
+      return json({ok: 1});
+    }
+    if (b?.shown !== undefined) {
+      if (b.shown === e.p) { e.shown = this.now(); await this.keepIndex(await this.index()); }      // not an older version
       return json({ok: 1});
     }
     if (Array.isArray(b?.stopped)) {

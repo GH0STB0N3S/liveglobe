@@ -42,9 +42,23 @@ More:
 |---|---|
 | `POST /sandbox` `{"name", "set": {"score": 3}}` | gives new values to variables of the program; it calls `news()` if there is one |
 | `POST /sandbox` `{"name", "remove": true}` | removes it from the server and the watch. Only when the owner asks |
-| `GET /sandbox` | all names, and whether the watch has the newest one |
+| `GET /sandbox` | all names, and how far each has come (below) |
 | `GET /sandbox?name=PING PONG` | the program, `holds`: what the watch saved (the score), `told`: what it sent you, `stopped`: where it went wrong |
 | `GET /sandbox/picture?name=PING PONG&do=up,tap:130:40,wait:2` | how it looks after that. Also `down` and `swipe:left`. `&held=0`: without what the owner has in it |
+
+**A 200 only means that the server has it.** Before you tell the owner that it is on the watch, ask `GET /sandbox`:
+
+* `app`: when the watch last asked, to the minute. It asks every 3 seconds while the Shades app is open (every 10 when nobody has
+  touched it for two minutes), and never while it is closed. An old time or `null` means: ask the owner to open Shades.
+* `fetched`: when the watch had all of it; `null`: not yet.
+* `shown`: when this version was drawn on the watch's screen; `null`: not yet. Say "it is on your watch" only when there is a time.
+  A `shown` that stays `null` although it was fetched: something else is on the screen, or the app is older than 2026-12-26, 19:00 UTC.
+
+A new one opens by itself, also over another sandbox that the owner is not using. If they are using it (a press in the last minute),
+the watch says IS READY instead, and it waits in the list: BACK, LEAVE, then DOWN on the skull. So:
+
+* Send nothing just to try something out: it opens on the owner's wrist. Remove your tests.
+* Do not send a card or `"talking"` with `POST /status` right after a sandbox: that covers it.
 
 The watch saves when the owner leaves a sandbox, picks SAVE, or asks you something while it is open.
 `GET /question` then has `"sandbox": {"name", "holds", "stopped"}`, so "who is winning?" or "make the numbers bigger" is about that one.
