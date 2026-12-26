@@ -1,5 +1,5 @@
 // Turns a voice recording into a jaw track: 16-bit mono PCM in, one digit every 50 ms out, 0 shut to 4 wide.
-// A prototype: nothing uses it yet. The watch project's make_track.py does the same steps and gives the same answer.
+// The watch project's lab has the same steps in Python (make_track.py), with the same answer.
 
 const BLOCK_MS = 20;      // loudness is measured over this much sound
 const STEP_MS = 50;       // one digit for this much time; the watch cannot tick faster

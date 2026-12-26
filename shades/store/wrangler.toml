@@ -1,6 +1,6 @@
 # The store has no address of its own (workers_dev = false): only the Pages project in ../site can reach it.
 name = "shades-store"
-main = "worker.js"
+main = "index.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
 preview_urls = false

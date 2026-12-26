@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { jawTrack } from './loudness.js';
+import { jawTrack } from '../store/loudness.js';
 
 const RATE = 16000;
 const sound = (ms, f) => Int16Array.from({ length: RATE * ms / 1000 }, (_, i) => f(i / RATE));

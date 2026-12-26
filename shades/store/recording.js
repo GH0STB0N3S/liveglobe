@@ -1,0 +1,70 @@
+// What the watch sends with a question: the recording, whole or in parts, and its own time and units.
+import {json} from './text.js';
+
+export const FORGET_MS = 5 * 60000;    // nothing that was said is kept longer than this
+const MIN_AUDIO = 200, MAX_AUDIO = 200 * 1024;
+
+export class Inbox {
+  constructor(after) {
+    this.after = after;
+    this.part = null;                  // a recording that is still coming in
+  }
+
+  // The recording as bytes, or an answer for the watch: refused, or {"at": how much has come}. The phone link may refuse
+  // a long message, so a recording can come in parts: id is the recording, at where this part begins, all the whole size.
+  async read(request, q) {
+    if (Number(request.headers.get('Content-Length')) > MAX_AUDIO) return json({error: 'over 200 KB'}, 413);
+    let audio = new Uint8Array(await request.arrayBuffer());
+    if (audio.length > MAX_AUDIO) return json({error: 'over 200 KB'}, 413);
+    if (q.has('id')) {
+      const [id, at, all] = ['id', 'at', 'all'].map(k => /^\d{1,9}$/.test(q.get(k) ?? '') ? Number(q.get(k)) : NaN);
+      if (isNaN(id) || !(at + audio.length <= all) || all > MAX_AUDIO) return json({error: 'id, at and all must be whole numbers that fit the part'}, 400);
+      if (at === 0) {
+        const part = this.part = {id, got: 0, bytes: new Uint8Array(all)};
+        this.after(FORGET_MS, () => { if (this.part === part) this.part = null; });
+      }
+      const p = this.part;
+      if (p?.id !== id || at > p.got || p.bytes.length !== all) return json({error: 'the part before this one is missing'}, 409);
+      p.bytes.set(audio, at);
+      p.got = Math.max(p.got, at + audio.length);          // a part can come twice, when the watch did not hear that it came
+      if (p.got < all) return json({at: p.got});
+      this.part = null;
+      audio = p.bytes;
+    }
+    const kind = String.fromCharCode(...audio.subarray(0, 4));
+    if (audio.length < MIN_AUDIO || (kind !== 'OggS' && kind !== 'RIFF')) return json({error: 'needs an Ogg/Opus or WAV recording'}, 400);
+    return audio;
+  }
+}
+
+// the watch's local time and units as a line of text; null when a value is not what the watch would send
+export function timeLine(q) {
+  const t = q.get('t'), d = q.get('d'), w = q.get('w'), u = q.get('u');
+  if (t !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return null;
+  if (d !== null && !(/^\d{4}-\d\d-\d\d$/.test(d) && isDay(d))) return null;
+  if (w !== null && !/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/.test(w)) return null;
+  if (u !== null && u !== 'us') return null;
+  const units = u ? ' Use feet, miles, pounds and Fahrenheit.' : ' Use metric units and Celsius.';
+  const known = [w, d, t && t + ' (24-hour clock)'].filter(Boolean).join(' ');
+  return (known ? 'The watch says it is ' + known + '.' : 'You do not know the time or date.') + units;
+}
+
+// a real date: 31 February would come back as a day in March
+function isDay(d) {
+  const at = new Date(d + 'T00:00:00Z');
+  return !isNaN(at) && at.toISOString().startsWith(d);
+}
+
+// How long a recording lasts, from its own header: only for the cost estimate, so an unreadable one counts as long.
+export function audioSeconds(b) {
+  const view = new DataView(b.buffer, b.byteOffset, b.length);
+  let s = 0;
+  if (b[0] === 0x52) s = b.length / view.getUint32(28, true);    // WAV: bytes a second
+  else {
+    // Ogg: the last page says how many 48 kHz samples came before its end
+    let at = b.length - 14;
+    while (at > 0 && !(b[at] === 0x4f && b[at + 1] === 0x67 && b[at + 2] === 0x67 && b[at + 3] === 0x53)) at--;
+    s = Number(view.getBigUint64(at + 6, true)) / 48000;
+  }
+  return s >= b.length / 64000 && s < 3600 ? s : b.length / 750;    // 64,000 and 750 bytes a second: the extremes of speech
+}

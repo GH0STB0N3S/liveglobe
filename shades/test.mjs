@@ -1,15 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {ShadesStore, sha256, KEYS, KEEP_S} from './store/worker.js';
 import {clean, cleanCard} from './store/text.js';
-import {PIECE, FORGET_MS, VOICE_WAIT_MS, AI_WAIT_MS, DAY_LIMIT, cost, audioSeconds, readAnswer, speakable} from './store/voice.js';
+import {FORGET_MS, audioSeconds} from './store/recording.js';
+import {PIECE, VOICE_WAIT_MS, AI_WAIT_MS, DAY_LIMIT, cost, readAnswer, speakable} from './store/voice.js';
+import {GAP_MS, NEAR_MS, RING_MS, NOBODY_MS, LEFT_MS, LATE_MS} from './store/call.js';
+import {speech, wav, LONGEST_S} from './store/sound.js';
 import door from './site/public/_worker.js';
 import {jpegSize, paint, W, H} from './store/filter.js';
 
 const WK = 'a'.repeat(64), AK = 'b'.repeat(64);
 const keys = {watch: await sha256(WK), assistant: await sha256(AK)};
+// stands in for the sound codec, which has its own tests: the file itself is the speech
+const fakeSpeech = file => { if (!file.length) throw new Error('empty'); return {pcm: new Int16Array(32000), ogg: file, jaw: '0132'}; };
 function make(ai) {
-  const m = new Map(), clock = {t: 1e12, alarm: 0};
+  const m = new Map(), clock = {t: 1e12, alarm: 0}, lines = [];
   const timers = new Set();
   const after = (ms, fn) => { const x = {at: clock.t + ms, fn}; timers.add(x); return () => timers.delete(x); };
   // moves the clock on, running what falls due on the way
@@ -20,10 +26,11 @@ function make(ai) {
   };
   const storage = {get: async k => m.get(k), put: async (k, v) => void m.set(k, structuredClone(v)),
     delete: async k => m.delete(k), setAlarm: async t => { clock.alarm = t; }};
-  const s = new ShadesStore({storage}, {AI: ai}, keys, () => clock.t, after);
+  const ctx = {storage, acceptWebSocket: ws => void lines.push(ws), getWebSockets: () => lines.filter(ws => ws.readyState < 3)};
+  const s = new ShadesStore(ctx, {AI: ai}, {speech: fakeSpeech, keys, now: () => clock.t, after});
   const ask = (path, method = 'GET', key = null, body) => s.fetch(new Request('https://x' + path, {method, body,
     headers: key ? {Authorization: 'Bearer ' + key} : {}}));
-  return {s, m, clock, timers, pass, ask, watch: async () => (await ask('/watch', 'GET', WK)).json()};
+  return {s, m, clock, timers, pass, ask, lines, watch: async () => (await ask('/watch', 'GET', WK)).json()};
 }
 const say = b => JSON.stringify(b);
 const settle = () => new Promise(r => setImmediate(r));
@@ -104,6 +111,7 @@ test('the public door passes only the known paths', async () => {
   const at = async p => (await door.fetch(new Request('https://x' + p), env)).status;
   assert.deepEqual([await at('/watch'), await at('/status'), await at('/'), await at('/i')], [200, 200, 404, 404]);
   assert.deepEqual([await at('/ask?t=14:05'), await at('/voice?v=1&i=0'), await at('/asks')], [200, 200, 404]);
+  assert.deepEqual([await at('/question'), await at('/answer'), await at('/bell'), await at('/bell/')], [200, 200, 404, 404]);
 });
 
 test('a status with a known length talks exactly until its end', async () => {
@@ -201,7 +209,7 @@ test('voice: a question gets a text answer, a card and speech', async () => {
   assert.match(brain.messages[0].content, /Use feet/);
   assert.deepEqual(brain.messages.slice(1), [{role: 'user', content: 'What is the tallest mountain?'}]);
   assert.equal(brain.response_format.type, 'json_schema');
-  assert.deepEqual(mouth, {text: EVEREST.say, speaker: 'zeus', encoding: 'opus', container: 'ogg', bit_rate: 16000});
+  assert.deepEqual(mouth, {text: EVEREST.say, speaker: 'zeus', encoding: 'linear16', container: 'wav', sample_rate: 16000});
   assert.deepEqual(await t.watch(), {s: 'thinking'}, 'the glasses state is not touched');
   assert.equal((await t.answer()).c.b, '29,032');
   assert.match(t.ai.of('brain')[1].messages[0].content, /do not know the time.*Use metric/);
@@ -251,7 +259,7 @@ test('voice: a wrong or old number is 404, a bad request 400', async () => {
   assert.equal((await t.piece(1, 0)).status, 404);
   const {v} = await t.answer();
   assert.equal((await t.piece(v + 1, 0)).status, 404);
-  for (const [n, i, more] of [['x', 0], ['', 0], [v, -1], [v, 'x'], [v, ''], [v, 0, '&f=mp3']]) {
+  for (const [n, i, more] of [['x', 0], ['', 0], [v, -1], [v, 'x'], [v, ''], [v, 0, '&f=mp3'], [v, 0, '&j=2']]) {
     assert.equal((await t.piece(n, i, more)).status, 400);
   }
   const next = await t.answer();
@@ -276,15 +284,15 @@ test('voice: the answer does not wait for the speech, the pieces do', async () =
   await never.pass(VOICE_WAIT_MS);
   assert.equal((await waiting).status, 504);
 });
-test('voice: WAV is made only when asked for, once, and paid for', async () => {
-  const t = voice({mouth: i => bytes(i.container === 'wav' ? 9000 : 100)}), {v} = await t.answer(), before = t.spent();
-  assert.equal(t.ai.of('mouth').length, 1);
-  const [a, b] = await Promise.all([t.piece(v, 0, '&f=wav'), t.piece(v, 1, '&f=wav')]);
-  assert.deepEqual([a.headers.get('X-Total'), (await b.arrayBuffer()).byteLength], ['9000', 1000]);
-  assert.equal(t.ai.of('mouth').length, 2);
-  assert.deepEqual(t.ai.of('mouth')[1], {text: EVEREST.say, speaker: 'zeus', encoding: 'linear16', container: 'wav', sample_rate: 8000});
-  assert.equal(t.spent() - before, Math.ceil(cost.speak(EVEREST.say) * 1.1));
-  assert.equal((await t.piece(v, 0)).headers.get('X-Total'), '100', 'the Ogg one is still there');
+test('voice: the same speech as WAV, or with the jaw in front of it', async () => {
+  const t = voice(), {v} = await t.answer();
+  const get = async more => new Uint8Array(await (await t.piece(v, 0, more)).arrayBuffer());
+  const [ogg_, wav_] = [await get(''), await get('&f=wav')];
+  assert.deepEqual(ogg_, bytes(100));
+  assert.equal(String.fromCharCode(...wav_.subarray(0, 4)), 'RIFF');
+  assert.deepEqual([...await get('&j=1')], [4, 0, 0, 1, 3, 2, ...ogg_]);
+  assert.deepEqual([...(await get('&f=wav&j=1')).subarray(0, 10)], [4, 0, 0, 1, 3, 2, 82, 73, 70, 70]);
+  assert.equal(t.ai.of('mouth').length, 1, 'made and paid for once');
 });
 test('voice: nothing heard', async () => {
   for (const text of ['', '  ', ' . ', '♪♪', undefined]) {
@@ -430,4 +438,282 @@ test('voice: nothing about the talk is stored or logged', async () => {
     assert.equal(typeof t.spent(), 'number');
   } finally { Object.assign(console, real); }
   assert.deepEqual(lines, []);
+});
+
+test('a recording can come in parts, because the phone link may refuse a long one', async () => {
+  const t = voice(), whole = ogg(4000), n = () => t.ai.calls.length;
+  const part = (at, to, id = 7, all = 4000) => t.question(whole.slice(at, to), `?id=${id}&at=${at}&all=${all}`);
+  assert.deepEqual(await (await part(0, 1500)).json(), {at: 1500});
+  assert.deepEqual(await (await part(1500, 3000)).json(), {at: 3000});
+  assert.deepEqual(await (await part(1500, 3000)).json(), {at: 3000}, 'the same part again, when the watch did not hear that it came');
+  assert.equal((await part(3500, 4000)).status, 409, 'one is missing');
+  assert.equal((await part(3000, 4000, 8)).status, 409, 'of another recording');
+  assert.equal(n(), 0);
+  assert.equal((await (await part(3000, 4000)).json()).h, 'WHAT IS THE TALLEST MOUNTAIN?');
+  assert.deepEqual(t.ai.of('ears')[0].audio, Buffer.from(whole).toString('base64'));
+  assert.equal((await part(3000, 4000)).status, 409, 'it is gone once it was used');
+  for (const q of ['id=1', 'id=1&at=0', 'id=1&at=0&all=3999', 'id=1&at=0&all=999999', 'id=x&at=0&all=4000', 'id=1&at=-1&all=4000']) {
+    assert.equal((await t.question(whole, '?' + q)).status, 400, q);
+  }
+  await part(0, 1500);
+  await t.pass(FORGET_MS);
+  assert.equal(t.s.inbox.part, null);
+});
+
+// ---- the sound codec, the real one ----
+const codec = new WebAssembly.Module(readFileSync(new URL('./store/codec/codec.wasm', import.meta.url)));
+// a WAV of beeps: [seconds, loudness 0 to 1] one after the other
+function beeps(list, rate = 24000, channels = 1) {
+  const samples = list.flatMap(([s, loud]) => Array.from({length: Math.round(s * rate)}, (_, i) => loud * 20000 * Math.sin(i * 2 * Math.PI * 300 / rate)));
+  const out = new DataView(new ArrayBuffer(44 + 2 * channels * samples.length));
+  const put = (at, ...v) => v.forEach((x, i) => out.setUint32(at + 4 * i, x, true));
+  put(0, 0x46464952, 36 + 2 * channels * samples.length, 0x45564157, 0x20746d66, 16, 1 | channels << 16, rate, 2 * channels * rate,
+    2 * channels | 16 << 16, 0x61746164, 2 * channels * samples.length);
+  samples.forEach((v, i) => { for (let c = 0; c < channels; c++) out.setInt16(44 + 2 * (channels * i + c), v, true); });
+  return new Uint8Array(out.buffer);
+}
+const MP3 = Buffer.from('//MYxAAE6EK0YUYAAUrhd3d3rGA4DAYDJk7eIgGf/Q/arS79//MYxAMF2Eq0AZgYAH+pUPRcUAub4qbVijUg7d0Cp3UDVf////MYxAIFWEqEAdoAAKsMqUkoF5EOp2Mx8ywKBLW3Vs5K' +
+  '1qA9//MYxAMFiEpwAAm4AYIlEhUIw8YD/RhgWJ3vhJaC7grVy3Ug//MYxAMFiEZwAA42BbIEDMG6jwAc3BBvoTB7UIPorYAqyglK//MYxAMFmEJwAAG4AaBgALemAA6ZV45ooTl4mcw1' +
+  'SldVg8ER//MYxAMFOEZ0AAG4AQy5rmioJMuVs06FUNHfllPgHmcUh6Og//MYxAUE2EJ4AAG2AaqYCgBtVwdeBIQutFbStdge0xVyawqF//MYxAgE2EJ0AAG4AYA7gwkIltwZQ3IiqtFK' +
+  'BckAOkgFUBuK//MYxAsFCEZ4AD42IfCboi2+UnvXyFUmAVKi6iCoECpkfGmd//MYxA0FAEZ0AAD4AIPorOTGqXKOALBpUvkMgEyBBTOIJVxD//MYxBAEyEJ8AAD4AfSZgapnFIejoKqY' +
+  'CgBtVwdeBIQutFbS//MYxBME2EJ4AAG2AbUL//8KlFAyxwYAAWuSeYI1yc8e+591//MYxBYEuEKMoVsAAZYwtTM7WVlHcKKgm/Ut2+uOwsd5/wDC//MYxBoIqG6gAZkoAIU8Ig/8gKv/' +
+  'RQQYpdhxmbVVaqTARxSo//MYxA4FIEK2QcMAASisgnIK8FVMQU1FMy4xMDBVVVVVVVVV', 'base64');
+
+test('sound: every kind of file becomes the same speech, with the jaw moving where the sound is', () => {
+  const list = [[0.5, 0], [1, 0.4], [0.5, 0], [0.5, 0.1], [0.5, 0]];
+  const one = speech(beeps(list), codec);
+  assert.equal(one.pcm.length, 48000);
+  // shut, wide open, shut, a little open, shut, looked at in the middle of each part
+  const moves = jaw => [3, 7, 13, 20, 27, 37, 39, 43, 48, 56, 60].map(k => jaw[k]).join('');
+  assert.equal(moves(one.jaw), '00444002200');
+  for (const file of [beeps(list, 44100, 2), beeps(list, 8000), one.ogg]) {
+    const r = speech(file, codec);
+    assert.ok(Math.abs(r.pcm.length - 48000) < 400, String(r.pcm.length));
+    assert.equal(moves(r.jaw), '00444002200');
+  }
+  const mp3 = speech(new Uint8Array(MP3), codec);
+  assert.ok(Math.abs(mp3.pcm.length - 8000) < 1500, String(mp3.pcm.length));
+  assert.match(mp3.jaw, /4{6}/);
+});
+test('sound: a quiet file comes out as loud as a loud one', () => {
+  const top = pcm => pcm.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  assert.ok(top(speech(beeps([[1, 0.2]]), codec).pcm) > 30000);
+  assert.ok(top(speech(beeps([[1, 0.9]]), codec).pcm) > 30000);
+});
+test('sound: the Ogg file is one a strict player accepts', () => {
+  const b = Buffer.from(speech(beeps([[2.21, 0.5]]), codec).ogg);
+  let at = 0, number = 0, time = 0, last = 0;
+  while (at < b.length) {
+    assert.equal(b.toString('latin1', at, at + 4), 'OggS');
+    assert.equal(b.readUInt32LE(at + 18), number++);
+    assert.ok(b.readBigUInt64LE(at + 6) >= time);
+    time = b.readBigUInt64LE(at + 6);
+    last = b[at + 5];
+    at += 27 + b[at + 26] + b.subarray(at + 27, at + 27 + b[at + 26]).reduce((n, v) => n + v, 0);
+  }
+  assert.equal(at, b.length);
+  assert.equal(last, 4, 'the last page says it is the last');
+  assert.equal(b.toString('latin1', 28, 36), 'OpusHead');
+  assert.equal(audioSeconds(b).toFixed(2), '2.22', 'its length, with the 6.5 ms the decoder begins early');
+});
+test('sound: WAV for a watch that does not play Opus', () => {
+  const b = Buffer.from(wav(Int16Array.of(100, 200, -300, -300, 7)));
+  assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 16) + b.toString('latin1', 36, 40), 'RIFFWAVEfmt data');
+  assert.deepEqual([b.readUInt32LE(4), b.readUInt16LE(20), b.readUInt16LE(22), b.readUInt32LE(24), b.readUInt32LE(28), b.readUInt16LE(32), b.readUInt16LE(34), b.readUInt32LE(40)],
+    [40, 1, 1, 8000, 16000, 2, 16, 4]);
+  assert.deepEqual([b.readInt16LE(44), b.readInt16LE(46), b.length], [150, -300, 48]);
+});
+test('sound: what cannot be played is refused with a reason', () => {
+  assert.throws(() => speech(bytes(5000), codec), /not an MP3, WAV or Ogg/);
+  assert.throws(() => speech(new Uint8Array(0), codec), /not an MP3, WAV or Ogg/);
+  assert.throws(() => speech(ogg(), codec), /must hold Opus/);
+  assert.throws(() => speech(beeps([[1, 0]]), codec), /nothing to hear/);
+  assert.throws(() => speech(beeps([[LONGEST_S + 1, 0.5]], 8000), codec), /longer than 45 seconds/);
+  assert.equal(speech(beeps([[LONGEST_S, 0.5]], 8000), codec).pcm.length, LONGEST_S * 16000);
+});
+
+// ---- calling the real Shades ----
+// Node has no WebSocketPair and allows no answer 101: this is as much of them as the bell needs
+class End extends EventTarget {
+  readyState = 1;
+  accept() {}
+  send(data) { const m = Object.assign(new Event('message'), {data}); queueMicrotask(() => this.other.dispatchEvent(m)); }
+  close() {
+    if (this.readyState !== 1) return;
+    this.readyState = this.other.readyState = 3;
+    queueMicrotask(() => this.other.dispatchEvent(new Event('close')));
+  }
+}
+globalThis.WebSocketPair = class { constructor() { const [a, b] = [new End(), new End()]; a.other = b; b.other = a; return {0: a, 1: b}; } };
+globalThis.Response = class extends Response {
+  constructor(body, init) { super(body, init?.status === 101 ? {} : init); if (init?.status === 101) this.webSocket = init.webSocket; }
+};
+const CODE = 'c'.repeat(32), TO = '?to=shades&t=14:05&d=2026-12-25&w=Fri&u=us';
+const codeHash = await sha256(CODE);
+function radio(parts) {
+  const t = voice(parts), reached = [];
+  const env = {BELL: codeHash, STORE: {idFromName: x => x, get: () => ({fetch: (...a) => { const r = new Request(...a); reached.push(new URL(r.url).pathname); return t.s.fetch(r); }})}};
+  const out = (path, method = 'GET', key = null, body) => door.fetch(new Request('https://x' + path, {method, body, headers: key ? {Authorization: 'Bearer ' + key} : {}}), env);
+  const bell = async (more = '') => (await out(`/bell/${CODE}${more}`)).json();
+  return {...t, out, reached, bell,
+    // a script at the bell, waiting
+    wait: async more => { const n = t.lines.length, rung = bell(more); await until(() => t.lines.length > n); return {rung}; },
+    call: async (body = ogg()) => { const r = await out('/ask' + TO, 'POST', WK, body); assert.equal(r.status, 200); return r.json(); },
+    question: async () => { const r = await out('/question', 'GET', AK); return r.status === 200 ? r.json() : r.status; },
+    reply: async b => { const r = await out('/answer', 'POST', AK, say(b)); return [r.status, await r.json()]; },
+    r: async n => (await (await out('/watch?q=' + n, 'GET', WK)).json()).r};
+}
+
+test('call: the bell wakes the assistant, it fetches the question, and its voice comes out of the watch', async () => {
+  const t = radio(), {rung} = await t.wait();
+  await t.ask('/status', 'POST', AK, say({state: 'thinking'}));
+  const {q, ...rest} = await t.call();
+  assert.deepEqual(rest, {h: 'WHAT IS THE TALLEST MOUNTAIN?', a: '', v: 0});
+  assert.deepEqual(await rung, {summoned: true, n: q});
+  assert.deepEqual(await t.r(q), {q});
+  assert.deepEqual(await t.question(), {n: q, text: 'What is the tallest mountain?',
+    when: 'The watch says it is Fri 2026-12-25 14:05 (24-hour clock). Use feet, miles, pounds and Fahrenheit.'});
+  assert.deepEqual(await t.r(q), {q, k: 1}, 'the watch can say that Shades has it');
+  const recording = await t.out('/question?audio=1', 'GET', AK);
+  assert.equal(recording.headers.get('Content-Type'), 'audio/ogg');
+  assert.deepEqual(new Uint8Array(await recording.arrayBuffer()), ogg());
+
+  const words = 'It is **Everest**, at 29,032 feet. \u{1F600}', file = bytes(9000);
+  assert.deepEqual(await t.reply({n: q, text: words, audio: Buffer.from(file).toString('base64'), card: EVEREST.card}), [200, {ok: true, seconds: 2}]);
+  const {v, ...answer} = await t.r(q);
+  assert.deepEqual(answer, {q, a: 'IT IS EVEREST, AT 29,032 FEET.', c: {t: 'MOUNT EVEREST', b: '29,032', l: 'FEET', r: []}});
+  const sound = new Uint8Array([...await (await t.piece(v, 0, '&j=1')).bytes(), ...await (await t.piece(v, 1, '&j=1')).bytes()]);
+  assert.deepEqual(sound, Uint8Array.of(4, 0, 0, 1, 3, 2, ...file));
+  assert.equal((await t.watch()).s, 'idle', 'what the assistant was doing is over');
+  assert.deepEqual([await t.question(), (await t.reply({n: q, text: 'again'}))[0]], [404, 409]);
+  assert.deepEqual(t.ai.calls.map(c => c.n), ['ears'], 'the stand-in was not asked');
+});
+test('call: one call wakes the assistant once, and only for two minutes', async () => {
+  const t = radio(), {rung} = await t.wait(), {q} = await t.call();
+  assert.equal((await rung).n, q);
+  assert.deepEqual(await t.bell('?wait=0'), {summoned: true, n: q}, 'a script that does not say what it knows is told again');
+  assert.deepEqual(await t.bell('?wait=0&after=' + q), {summoned: false, n: q});
+  const second = await t.wait('?after=' + q), next = await t.call();
+  assert.equal(next.q, q + 1);
+  assert.deepEqual(await second.rung, {summoned: true, n: q + 1});
+  t.clock.t += RING_MS;
+  assert.deepEqual(await t.bell('?wait=0&after=' + q), {summoned: false, n: q}, 'nobody came for it in time');
+  await t.call();
+  await t.question();
+  assert.equal((await t.bell('?wait=0')).summoned, false, 'it is silent once the question was fetched');
+});
+test('call: a script between two asks still counts as there, and is told when it comes back', async () => {
+  const slow = hold(), t = radio({ears: () => slow.p}), called = t.call();
+  await until(() => t.ai.calls.length);
+  assert.deepEqual(await t.bell('?wait=0'), {summoned: false, n: 0});
+  slow.go({text: 'hello'});
+  const {q} = await called;
+  assert.ok(q > 0);
+  assert.deepEqual(await t.bell(), {summoned: true, n: q});
+  t.clock.t += NEAR_MS - 1;
+  assert.ok((await t.call()).q > q, 'busy with the last question, perhaps');
+});
+test('call: when nobody is at the bell the stand-in answers at once and says so', async () => {
+  const t = radio(), called = t.call();
+  await until(() => t.timers.size && t.ai.calls.length);
+  await t.pass(GAP_MS - 1);
+  assert.equal(t.ai.of('brain').length, 0);
+  await t.pass(1);
+  const {v, ...a} = await called;
+  assert.deepEqual(a, {h: 'WHAT IS THE TALLEST MOUNTAIN?', a: 'MOUNT EVEREST. TWENTY NINE THOUSAND AND THIRTY TWO FEET, NO ELEVATOR.',
+    c: {t: 'MOUNT EVEREST', b: '29,032', l: 'FEET', r: []}, away: 1});
+  assert.equal((await t.piece(v, 0)).status, 200);
+  assert.equal(await t.question(), 404);
+});
+test('call: the stand-in helps out when the assistant takes too long, and only once', async () => {
+  for (const [late, how] of [[NOBODY_MS, 'nobody heard the bell'], [LEFT_MS, 'heard'], [LATE_MS, 'fetched']]) {
+    const t = radio();
+    t.s.call.seenAt = t.clock.t;
+    const {rung} = how === 'nobody heard the bell' ? {} : await t.wait(), {q} = await t.call();
+    await rung;
+    if (how === 'fetched') await t.question();
+    t.clock.t += late;
+    assert.equal((await t.r(q)).a, undefined, how);
+    t.clock.t += 1;
+    assert.deepEqual(await t.r(q), {q}, how);
+    assert.deepEqual([(await t.reply({n: q, text: 'Sorry, here I am.'}))[0], await t.question()], [409, 404]);
+    await until(() => t.s.call.open.answer);
+    const a = await t.r(q);
+    assert.deepEqual([a.a.slice(0, 13), a.away, a.v > 0], ['MOUNT EVEREST', 1, true]);
+    await t.r(q);
+    assert.equal(t.ai.of('brain').length, 1);
+  }
+});
+test('call: an answer without a voice is spoken by the server', async () => {
+  const t = radio();
+  t.s.call.seenAt = t.clock.t;
+  const {q} = await t.call();
+  assert.deepEqual(await t.reply({text: 'Everest.'}), [200, {ok: true}]);
+  const a = await t.r(q);
+  assert.equal(a.a, 'EVEREST.');
+  assert.deepEqual(t.ai.of('mouth').map(m => m.text), ['Everest.']);
+  assert.equal((await t.piece(a.v, 0)).status, 200);
+});
+test('call: a refused answer says why and can be sent again', async () => {
+  const t = radio();
+  t.s.call.seenAt = t.clock.t;
+  const {q} = await t.call();
+  for (const [b, code, why] of [[{n: q}, 400, /words/], [{n: q, text: ' \u{1F600} '}, 400, /words/], [null, 400, /words/], [{n: q - 1, text: 'x'}, 409, /over/],
+    [{n: q, text: 'x', card: {}}, 400, /card/], [{n: q, text: 'x', audio: '***'}, 400, /not base64.*leave audio out/], [{n: q, text: 'x', audio: '===='}, 400, /audio refused/]]) {
+    const [status, r] = await t.reply(b);
+    assert.equal(status, code, say(b));
+    assert.match(r.error, why);
+  }
+  assert.equal((await t.out('/answer', 'POST', AK, '{')).status, 400);
+  assert.deepEqual(await t.r(q), {q});
+  assert.equal((await t.reply({n: q, text: 'x', audio: 'data:audio/mpeg;base64,AAAA'}))[0], 200);
+});
+test('call: silence does not wake the assistant, and a recording the server cannot read does', async () => {
+  const quiet = radio({ears: {text: ' . '}});
+  quiet.s.call.seenAt = quiet.clock.t;
+  assert.deepEqual(await quiet.call(), {h: '', a: '', v: 0, x: "DIDN'T HEAR YOU"});
+  assert.equal(await quiet.question(), 404);
+  const deaf = radio({ears: boom});
+  deaf.s.call.seenAt = deaf.clock.t;
+  const {q, h} = await deaf.call();
+  assert.equal(h, '');
+  assert.match((await deaf.question()).note, /audio=1/);
+  deaf.clock.t += LATE_MS + 1;
+  await deaf.r(q);
+  await settle();
+  assert.deepEqual(await deaf.r(q), {q, a: '', h: '', v: 0, x: 'NO ANSWER', away: 1});
+});
+test('call: only the right code opens the bell, and a wrong one reaches nothing', async () => {
+  const t = radio();
+  for (const path of ['/bell', '/bell/', '/bell/' + 'd'.repeat(32), '/bell/' + CODE + 'c', '/bell/' + CODE.toUpperCase(), '/bell/' + CODE + '/']) {
+    assert.equal((await t.out(path)).status, 404, path);
+  }
+  assert.equal((await t.out('/bell/' + CODE, 'POST')).status, 404);
+  assert.deepEqual(t.reached, []);
+  assert.deepEqual(await t.bell('?wait=0&after=x'), {summoned: false, n: 0});
+  const closed = await door.fetch(new Request('https://x/bell/' + CODE), {STORE: {}});
+  assert.equal(closed.status, 404, 'the real one has another code');
+});
+test('call: each key opens only its own side', async () => {
+  const t = radio();
+  for (const [path, method, right] of [['/question', 'GET', AK], ['/answer', 'POST', AK], ['/ask' + TO, 'POST', WK]]) {
+    for (const key of [null, right === AK ? WK : AK]) assert.equal((await t.out(path, method, key, method === 'POST' ? 'x' : undefined)).status, 401, path);
+    assert.equal((await t.out(path, method === 'GET' ? 'POST' : 'GET', right)).status, 405, path);
+  }
+});
+test('call: a question is forgotten after 5 minutes, and nothing of it is stored or logged', async () => {
+  const real = {}, logged = [];
+  for (const k of ['log', 'info', 'warn', 'error', 'debug']) { real[k] = console[k]; console[k] = (...a) => logged.push(a); }
+  try {
+    const t = radio();
+    t.s.call.seenAt = t.clock.t;
+    const {q} = await t.call();
+    await t.question();
+    await t.reply({n: q, text: 'Everest.', audio: 'AAAA'});
+    assert.deepEqual([...t.m.keys()].sort(), ['spent', 'state']);
+    await t.pass(FORGET_MS);
+    assert.deepEqual([t.s.call.open, t.s.voice.last, t.timers.size], [null, null, 0]);
+    assert.deepEqual(await t.r(q), {q, x: 'NO ANSWER'});
+  } finally { Object.assign(console, real); }
+  assert.deepEqual(logged, []);
 });
