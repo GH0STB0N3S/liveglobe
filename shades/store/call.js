@@ -1,6 +1,7 @@
 // Calling the real Shades, the assistant on the glasses, from the watch. It works like a radio: ask, wait, hear.
 //   POST /ask?to=shades        (watch key) the recording. It waits here and the bell rings: {"h": what was heard, "q": number}.
-//                              Without "h" the words were not ready in time; they follow in "r", below
+//                              Without "h" the words were not ready in time; they follow in "r", below.
+//                              Something the watch can do itself goes back at once: {"h", "do": "timer 300"}, see command.js
 //   GET  /bell/<code>?after=N  (the door's; no key) {"summoned": true or false, "n": number}, held open until it rings.
 //                              For the assistant's small script, which wakes it. It says nothing else.
 //   GET  /question             (assistant key) {"n", "text": what was heard, "when"}; ?audio=1 gives the recording itself
@@ -12,6 +13,7 @@
 import {json, clean, cleanCard} from './text.js';
 import {FORGET_MS} from './recording.js';
 import {speakable} from './voice.js';
+import {command} from './command.js';
 
 export const GAP_MS = 2500;        // the script asks again and again; this is more than the gap between two asks
 export const NEAR_MS = 90000;      // and it may stay away from the bell while the assistant works on the last question
@@ -41,10 +43,11 @@ export class Call {
     const hearing = this.voice.hear(audio).catch(() => null);
     const heard = await this.soon(HEAR_MS, hearing);
     if (silent(heard)) return json(UNHEARD);
+    if (command(heard)) return json(todo(heard));
     if (!await there) return json({...await this.standIn(await hearing, when), away: 1});
     this.number = Math.max(this.number + 1, Math.floor(this.now() / 1000) % 1e7);      // by the clock, like the voice's
     const open = this.open = {n: this.number, at: this.now(), audio, heard, hearing, owed: heard === undefined, when, rang: false, taken: false, late: false, answer: null};
-    if (heard === undefined) hearing.then(h => { open.heard = h; if (silent(h)) open.answer ??= UNHEARD; });
+    if (heard === undefined) hearing.then(h => { open.heard = h; open.answer ??= silent(h) ? UNHEARD : command(h) ? todo(h) : null; });
     this.after(FORGET_MS, () => { if (this.open === open) this.open = null; });
     for (const ws of this.listeners()) { ws.send(String(open.n)); ws.close(1000, 'rang'); open.rang = true; }
     return json({h: clean(heard, 80), a: '', v: 0, q: open.n});
@@ -57,7 +60,9 @@ export class Call {
     return Promise.race([promise, late]).finally(() => stop());
   }
 
-  standIn(heard, when) { return heard === null ? {h: '', a: '', v: 0, x: 'NO ANSWER'} : this.voice.reply(heard, when); }
+  standIn(heard, when) {
+    return heard === null ? {h: '', a: '', v: 0, x: 'NO ANSWER'} : silent(heard) ? UNHEARD : command(heard) ? todo(heard) : this.voice.reply(heard, when);
+  }
 
   // what the watch gets while it waits for the answer to question n
   reply(n) {
@@ -66,7 +71,7 @@ export class Call {
     if (o.answer) return {q: n, ...o.answer};
     if (!o.late && this.now() - o.at > (o.taken ? LATE_MS : o.rang ? LEFT_MS : NOBODY_MS)) {
       o.late = true;
-      o.hearing.then(h => silent(h) ? UNHEARD : this.standIn(h, o.when)).then(r => { o.answer ??= {...r, away: 1}; });
+      o.hearing.then(h => this.standIn(h, o.when)).then(r => { o.answer ??= {...r, away: 1}; });
     }
     return {q: n, ...(o.owed && o.heard && {h: clean(o.heard, 80)}), ...(o.taken && !o.late && {k: 1})};      // k: the assistant has the question
   }
@@ -143,6 +148,7 @@ export class Call {
 
 const UNHEARD = {h: '', a: '', v: 0, x: "DIDN'T HEAR YOU"};
 const silent = heard => typeof heard === 'string' && !/[a-z0-9]/i.test(heard);
+const todo = heard => ({h: clean(heard, 80), do: command(heard)});
 
 function fromBase64(s) {
   let bytes;

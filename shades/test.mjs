@@ -6,6 +6,7 @@ import {clean, cleanCard} from './store/text.js';
 import {FORGET_MS, audioSeconds, unsqueeze} from './store/recording.js';
 import {PIECE, VOICE_WAIT_MS, AI_WAIT_MS, DAY_LIMIT, cost, readAnswer, speakable} from './store/voice.js';
 import {GAP_MS, NEAR_MS, RING_MS, NOBODY_MS, LEFT_MS, LATE_MS, HEAR_MS} from './store/call.js';
+import {command} from './store/command.js';
 import {speech, wav, LONGEST_S} from './store/sound.js';
 import {style} from './store/style.js';
 import door from './site/public/_worker.js';
@@ -704,7 +705,7 @@ test('call: a script between two asks still counts as there, and is told when it
   const slow = hold(), t = radio({ears: () => slow.p}), called = t.call();
   await until(() => t.ai.calls.length);
   assert.deepEqual(await t.bell('?wait=0'), {summoned: false, n: 0});
-  slow.go({text: 'hello'});
+  slow.go({text: 'What is a quokka?'});
   const {q} = await called;
   assert.ok(q > 0);
   assert.deepEqual(await t.bell(), {summoned: true, n: q});
@@ -822,6 +823,49 @@ test('call: silence does not wake the assistant, and a recording the server cann
   await deaf.r(q);
   await settle();
   assert.deepEqual(await deaf.r(q), {q, a: '', h: '', v: 0, x: 'NO ANSWER', away: 1});
+});
+test('call: what the watch can do itself goes straight back to it', async () => {
+  const t = radio({ears: {text: 'Set a 5-minute timer.'}}), {rung} = await t.wait();
+  assert.deepEqual(await t.call(), {h: 'SET A 5-MINUTE TIMER.', do: 'timer 300'});
+  assert.equal(await t.question(), 404, 'nobody was woken for it');
+  assert.equal(t.lines.filter(ws => ws.readyState === 1).length, 1, 'and the script still waits');
+  t.lines.forEach(ws => ws.close());
+  await rung;
+  assert.equal(t.ai.of('brain').length, 0);
+
+  const nobody = radio({ears: {text: "What's my heart rate?"}});
+  assert.deepEqual(await nobody.call(), {h: "WHAT'S MY HEART RATE?", do: 'heart'}, 'also when nobody is at the bell');
+});
+test('call: a command found out late still goes back to the watch', async () => {
+  const slow = hold(), t = radio({ears: () => slow.p}), {rung} = await t.wait(), called = t.call();
+  await until(() => t.ai.calls.length);
+  await t.pass(HEAR_MS);
+  const {q} = await called;
+  await rung;
+  assert.deepEqual(await t.r(q), {q});
+  slow.go({text: 'Start a run.'});
+  await settle();
+  assert.deepEqual(await t.r(q), {q, h: 'START A RUN.', do: 'sport run'});
+  assert.equal(await t.question(), 404);
+});
+test('command: what people say, as the watch understands it', () => {
+  const is = {
+    'Set a timer for 5 minutes.': 'timer 300', 'Set a 45-minute timer!': 'timer 2700', 'Timer for an hour and a half': 'timer 5400', '5 min timer': 'timer 300',
+    'Timer, 1 hour and 15 minutes.': 'timer 4500', 'two and a half minutes': 'timer 150', 'Timer for 1.5 hours.': 'timer 5400', 'Add 2 minutes.': 'add 120',
+    'Pause the timer.': 'timer pause', 'How much time is left?': 'timer', 'Cancel the timer': 'timer stop', 'Stop the stopwatch.': 'stopwatch stop',
+    'Wake me up at 7:30 a.m.': 'alarm 7:30a', 'Set an alarm for 6:05 AM tomorrow.': 'alarm 6:05a', 'Alarm 730 pm': 'alarm 7:30p', 'Set the alarm for 7.': 'alarm 7:00',
+    'Wake me at 6 in the morning.': 'alarm 6:00a', 'Alarm at noon': 'alarm noon', 'Alarm at 12:00': 'alarm 12:00', 'Alarm off.': 'alarm stop',
+    'Start a run': 'sport run', "Let's go running.": 'sport run', 'End workout.': 'finish', 'Stop.': 'stop', 'Lap!': 'lap',
+    "What's my heart rate?": 'heart', 'How many steps did I take today?': 'steps', 'What\u2019s the weather like tomorrow?': 'tomorrow', 'Will it rain today?': 'rain',
+    'Turn on the flashlight.': 'light', 'Turn off the light.': 'dark', 'Take me back to my spot.': 'back', 'Mark this place.': 'mark',
+    'Hey Shades, tell me a joke.': 'joke', 'Flip a coin.': 'coin', 'Plus one.': 'count', 'Yes or no?': 'magic', 'Thank you, Shades.': 'thanks', 'Good night.': 'bye', 'Open the radar.': 'radar',
+  };
+  for (const [text, line] of Object.entries(is)) assert.equal(command(text), line, text);
+});
+test('command: a question for the assistant is left alone', () => {
+  for (const text of ['What is the tallest mountain in the world?', 'What time is it in Tokyo?', 'How far is the Moon?', 'What song is this?', 'How hot is the sun?', 'Tell me about the timer in the kitchen.',
+    'Set a timer for 5', 'Set a timer for 5 minutes and one for 10 minutes.', 'Alarm at 25:00', 'Alarm at 7:75', 'How many steps are in a mile?', 'Is it going to rain in Paris?',
+    'Who is the president?', 'What is the heart rate of a mouse?', 'Remember to buy milk', '...', '', '42', null, undefined]) assert.equal(command(text), null, String(text));
 });
 test('call: only the right code opens the bell, and a wrong one reaches nothing', async () => {
   const t = radio();
