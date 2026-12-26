@@ -1,5 +1,6 @@
 // What the watch sends with a question: the recording, whole or in parts, and its own time and units.
 import {json} from './text.js';
+import {wavFile} from './sound.js';
 
 export const FORGET_MS = 5 * 60000;    // nothing that was said is kept longer than this
 const MIN_AUDIO = 200, MAX_AUDIO = 200 * 1024;
@@ -32,9 +33,25 @@ export class Inbox {
       audio = p.bytes;
     }
     const kind = String.fromCharCode(...audio.subarray(0, 4));
-    if (audio.length < MIN_AUDIO || (kind !== 'OggS' && kind !== 'RIFF')) return json({error: 'needs an Ogg/Opus or WAV recording'}, 400);
-    return audio;
+    if (audio.length < MIN_AUDIO || !['OggS', 'RIFF', 'SQ81'].includes(kind)) return json({error: 'needs an Ogg/Opus or WAV recording'}, 400);
+    return kind === 'SQ81' ? unsqueeze(audio) : audio;
   }
+}
+
+// The watch's own small form of plain sound, 8000 samples a second (class Squeeze in the app), as a WAV file: for every
+// 160 samples a byte s, the step being e^(s/8), then 4 bits for each of them, high tones first made louder.
+export function unsqueeze(b) {
+  const blocks = Math.floor((b.length - 4) / 81), pcm = new Int16Array(blocks * 160);
+  let last = 0;
+  for (let k = 0; k < blocks; k++) {
+    const at = 4 + 81 * k, step = Math.exp(b[at] / 8);
+    for (let i = 0; i < 160; i++) {
+      const two = b[at + 1 + (i >> 1)];
+      last = ((i & 1 ? two & 15 : two >> 4) - 7.5) * step + 0.9 * last;
+      pcm[160 * k + i] = Math.max(-32768, Math.min(32767, Math.round(last)));
+    }
+  }
+  return wavFile(pcm, 8000);
 }
 
 // the watch's local time and units as a line of text; null when a value is not what the watch would send

@@ -136,12 +136,15 @@ function page(packets, time, number, kind) {
 
 // the same sound without any packing, for a watch that will not play Opus: 8 kHz, 16 bits
 export function wav(pcm) {
-  const n = pcm.length >> 1, out = new DataView(new ArrayBuffer(44 + 2 * n));
+  return wavFile(Int16Array.from({length: pcm.length >> 1}, (_, i) => pcm[2 * i] + pcm[2 * i + 1] >> 1), 8000);
+}
+export function wavFile(pcm, rate) {
+  const n = pcm.length, out = new DataView(new ArrayBuffer(44 + 2 * n));
   const words = (at, ...w) => w.forEach((v, i) => out.setUint32(at + 4 * i, v, true));
   out.setUint32(0, 0x52494646); words(4, 36 + 2 * n);
   out.setUint32(8, 0x57415645); out.setUint32(12, 0x666d7420);
-  words(16, 16, 1 | 1 << 16, 8000, 16000, 2 | 16 << 16);
+  words(16, 16, 1 | 1 << 16, rate, 2 * rate, 2 | 16 << 16);
   out.setUint32(36, 0x64617461); words(40, 2 * n);
-  for (let i = 0; i < n; i++) out.setInt16(44 + 2 * i, pcm[2 * i] + pcm[2 * i + 1] >> 1, true);
+  for (let i = 0; i < n; i++) out.setInt16(44 + 2 * i, pcm[i], true);
   return new Uint8Array(out.buffer);
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ShadesStore, sha256, KEYS, KEEP_S} from './store/worker.js';
 import {clean, cleanCard} from './store/text.js';
-import {FORGET_MS, audioSeconds} from './store/recording.js';
+import {FORGET_MS, audioSeconds, unsqueeze} from './store/recording.js';
 import {PIECE, VOICE_WAIT_MS, AI_WAIT_MS, DAY_LIMIT, cost, readAnswer, speakable} from './store/voice.js';
 import {GAP_MS, NEAR_MS, RING_MS, NOBODY_MS, LEFT_MS, LATE_MS, HEAR_MS} from './store/call.js';
 import {speech, wav, LONGEST_S} from './store/sound.js';
@@ -248,6 +248,12 @@ test('voice: the speech comes in pieces and a short one is the last', async () =
     assert.equal(t.ai.of('mouth').length, 1);
   }
 });
+test('voice: smaller pieces for a phone link that refuses the big ones', async () => {
+  const t = voice({mouth: () => bytes(1200)}), {v} = await t.answer(), got = [];
+  for (let i = 0; i < 3; i++) got.push(...new Uint8Array(await (await t.piece(v, i, '&b=500')).arrayBuffer()));
+  assert.deepEqual(got, [...bytes(1200)]);
+  for (const b of [499, 8001, 'x', '']) assert.equal((await t.piece(v, 0, '&b=' + b)).status, 400, String(b));
+});
 test('voice: every form the AI may hand speech over in', async () => {
   const b = bytes(9000), forms = [b, b.buffer, new Response(b), new Response(b).body, {audio: Buffer.from(b).toString('base64')}];
   for (const form of forms) {
@@ -459,6 +465,38 @@ test('a recording can come in parts, because the phone link may refuse a long on
   await part(0, 1500);
   await t.pass(FORGET_MS);
   assert.equal(t.s.inbox.part, null);
+});
+
+// what the watch does to plain sound before it sends it (class Squeeze in the app)
+function squeeze(pcm) {
+  const out = [0x53, 0x51, 0x38, 0x31];
+  let before = 0;
+  for (let at = 0; at + 160 <= pcm.length; at += 160) {
+    const z = Array.from({length: 160}, (_, i) => { const v = pcm[at + i] - 0.9 * before; before = pcm[at + i]; return v; });
+    const s = Math.round(Math.log(Math.sqrt(z.reduce((n, v) => n + v * v, 0) / 159) * 0.42 + 1) * 8);
+    const code = v => Math.max(0, Math.min(15, Math.floor(v / Math.exp(s / 8) + 8)));
+    out.push(s);
+    for (let i = 0; i < 160; i += 2) out.push(code(z[i]) * 16 + code(z[i + 1]));
+  }
+  return Uint8Array.from(out);
+}
+test("a recording in the watch's own small form comes out as the same sound", async () => {
+  // a buzz like a voice, with vowels, a hiss and silence
+  let tone = 0;
+  const pcm = Int16Array.from({length: 16000}, (_, i) => {
+    const s = i / 8000, loud = s < 0.2 ? 0 : 6000 * Math.sin(Math.PI * (s * 3 % 1)) ** 2;
+    tone += 2 * Math.PI * (110 + 20 * Math.sin(5 * s)) / 8000;
+    return loud * [1, 2, 3, 5, 6, 12, 13].reduce((n, h) => n + Math.sin(h * tone) / h ** 0.5, 0) / 3 + (Math.sin(i * i) * 60);
+  });
+  const small = squeeze(pcm), back = unsqueeze(small), view = new DataView(back.buffer);
+  assert.equal(small.length, 4 + 81 * 100);
+  assert.deepEqual([String.fromCharCode(...back.subarray(0, 4)), view.getUint32(24, true), back.length], ['RIFF', 8000, 44 + 32000]);
+  let sound = 0, wrong = 0;
+  for (let i = 0; i < 16000; i++) { sound += pcm[i] ** 2; wrong += (pcm[i] - view.getInt16(44 + 2 * i, true)) ** 2; }
+  assert.ok(10 * Math.log10(sound / wrong) > 14, `${(10 * Math.log10(sound / wrong)).toFixed(1)} dB over its noise`);
+  const t = voice();
+  assert.equal((await (await t.question(small)).json()).h, 'WHAT IS THE TALLEST MOUNTAIN?');
+  assert.deepEqual(t.ai.of('ears')[0].audio, Buffer.from(back).toString('base64'));
 });
 
 // ---- the sound codec, the real one ----
@@ -713,6 +751,16 @@ test('call: an answer without a voice is spoken by the server', async () => {
   assert.equal(a.a, 'EVEREST.');
   assert.deepEqual(t.ai.of('mouth').map(m => m.text), ['Everest.']);
   assert.equal((await t.piece(a.v, 0)).status, 200);
+});
+test('call: that voice can be left unsung too', async () => {
+  for (const plain of [true, false]) {
+    const t = radio();
+    t.s.call.seenAt = t.clock.t;
+    const {q} = await t.call();
+    await t.reply({text: 'Everest.', plain});
+    const track = new Uint8Array(await (await t.piece((await t.r(q)).v, 0, '&j=1')).arrayBuffer()).slice(2, 6);
+    assert.deepEqual([...track], plain ? [4, 4, 4, 4] : [0, 1, 3, 2]);
+  }
 });
 test('call: a refused answer says why and can be sent again', async () => {
   const t = radio();

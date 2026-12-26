@@ -1,7 +1,7 @@
 // Shades on the watch: a short spoken question in, a spoken answer out. A separate assistant with the same name and
 // look as the one on the glasses; it has none of that one's memory, messages or accounts.
 //   POST /ask?t=14:05&d=2026-12-25&w=Fri&u=us   the recording (Ogg/Opus or WAV); answers with what it heard and says
-//   GET  /voice?v=N&i=K                         the K-th piece of the speech: Ogg/Opus (&f=wav for WAV); with &j=1 the
+//   GET  /voice?v=N&i=K                         the K-th piece of the speech, of 8000 bytes or of &b=: Ogg/Opus (&f=wav for WAV); with &j=1 the
 //                                               jaw's movement comes first, a digit for every 50 ms after two bytes that
 //                                               say how many (the low one first). Also gives out the real Shades' answers
 // Questions, answers and speech are only ever in memory, for 5 minutes at most, and never logged. The one thing
@@ -126,9 +126,10 @@ export class Voice {
   }
 
   // starts the speech without waiting for it and returns its number, or 0 when the day's allowance has no room for it
-  async startSpeech(say) {
+  // plain: not sung in the style of style.js
+  async startSpeech(say, plain) {
     try { await this.reserve(cost.speak(say)); } catch { return 0; }
-    return this.keep(this.speak(say));
+    return this.keep(this.speak(say, plain));
   }
 
   // keeps a sound, or the promise of one, for the watch to fetch, and returns its number
@@ -142,16 +143,16 @@ export class Voice {
   }
 
   // the finished speech, or null when it could not be made
-  async speak(say) {
+  async speak(say, plain) {
     try {
-      return this.speech(await audioBytes(await this.ai.run(MOUTH, {text: say, speaker: 'zeus', encoding: 'linear16', container: 'wav', sample_rate: 16000})));
+      return this.speech(await audioBytes(await this.ai.run(MOUTH, {text: say, speaker: 'zeus', encoding: 'linear16', container: 'wav', sample_rate: 16000})), plain);
     } catch { return null; }
   }
 
   async piece(q) {
-    const v = q.get('v') || '', i = q.get('i') || '', f = q.get('f'), j = q.get('j');
-    if (!/^\d{1,10}$/.test(v) || !/^\d{1,4}$/.test(i) || (f !== null && f !== 'wav') || (j !== null && j !== '1')) {
-      return json({error: 'needs v and i as numbers; f can only be wav and j only 1'}, 400);
+    const v = q.get('v') || '', i = q.get('i') || '', f = q.get('f'), j = q.get('j'), b = Number(q.get('b') ?? PIECE);
+    if (!/^\d{1,10}$/.test(v) || !/^\d{1,4}$/.test(i) || (f !== null && f !== 'wav') || (j !== null && j !== '1') || !(Number.isInteger(b) && b >= 500 && b <= PIECE)) {
+      return json({error: `needs v and i as numbers; f can only be wav, j only 1, and b from 500 to ${PIECE}`}, 400);
     }
     const last = this.last;
     if (!last || last.v !== Number(v)) return json({error: 'no such voice'}, 404);
@@ -159,7 +160,7 @@ export class Voice {
     try { sound = await this.within(VOICE_WAIT_MS, last.sound); } catch { return json({error: 'speech not ready'}, 504); }
     if (!sound) return json({error: 'no speech'}, 502);
     const bytes = last.forms[f + j] ??= form(sound, f, j);
-    return new Response(bytes.slice(i * PIECE, (Number(i) + 1) * PIECE), {headers: {
+    return new Response(bytes.slice(i * b, (Number(i) + 1) * b), {headers: {
       'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Total': String(bytes.length),
     }});
   }

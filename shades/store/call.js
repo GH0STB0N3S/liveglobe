@@ -5,7 +5,7 @@
 //                              For the assistant's small script, which wakes it. It says nothing else.
 //   GET  /question             (assistant key) {"n", "text": what was heard, "when"}; ?audio=1 gives the recording itself
 //   POST /answer               (assistant key) {"n", "text", "audio": MP3, WAV or Ogg/Opus as base64, "card",
-//                              "plain": true to leave the sound as it is, not sung in the style of style.js}
+//                              "plain": true to leave the voice as it is, not sung in the style of style.js}
 //   GET  /watch?q=N            (watch key) has the answer in "r" as soon as it is there
 // When the assistant is away or takes too long, the watch's own voice (voice.js) stands in and says so: "away": 1.
 // Questions, recordings and answers are only ever in memory, for 5 minutes at most, and never logged.
@@ -133,7 +133,7 @@ export class Call {
         return json({error: `audio refused: ${e.message}. Send MP3, WAV or Ogg/Opus as base64, or leave audio out: then the server speaks the text in a voice of its own`}, 400);
       }
     }
-    const v = sound ? this.voice.keep(sound) : await this.voice.startSpeech(say);
+    const v = sound ? this.voice.keep(sound) : await this.voice.startSpeech(say, b.plain === true);
     if (o.late) return json({error: 'too late, the watch already has another answer'}, 409);
     o.answer = {a, ...(card && {c: card}), v};
     o.audio = null;
