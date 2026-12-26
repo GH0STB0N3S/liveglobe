@@ -1,15 +1,17 @@
 // Speech for the watch: takes a spoken answer as MP3, WAV or Ogg/Opus and gives back the Ogg/Opus the watch plays,
 // with the jaw's movement measured from the sound itself. The heavy part is codec/codec.wasm.
 import {jawTrack} from './loudness.js';
+import {style} from './style.js';
 
 export const LONGEST_S = 45;
 const RATE = 16000, FRAME = RATE / 50, BITS = 16000;
 
 // bytes of a sound file -> {pcm: 16 kHz mono samples, as loud as they go, ogg, jaw: one digit for every 50 ms}
-export function speech(file, module) {
-  const c = open(module);
-  const pcm = louder(isOgg(file) ? readOgg(c, file) : readFile(c, file));
-  return {pcm, ogg: writeOgg(c, pcm), jaw: jawTrack(pcm, RATE)};
+// plain: as it came, without the way Shades sings (style.js)
+export function speech(file, module, plain) {
+  const c = open(module), dry = louder(isOgg(file) ? readOgg(c, file) : readFile(c, file));
+  const {voice, sound} = plain ? {voice: dry, sound: dry} : style(dry);
+  return {pcm: sound, ogg: writeOgg(c, sound), jaw: jawTrack(voice, RATE)};      // the mouth does not move to its own echo
 }
 
 // a new codec every time: its memory only ever grows, and a broken file cannot leave anything behind

@@ -6,5 +6,5 @@ import {speech} from './sound.js';
 
 export {default} from './worker.js';
 export class ShadesStore extends Store {
-  constructor(ctx, env) { super(ctx, env, {speech: file => speech(file, codec)}); }
+  constructor(ctx, env) { super(ctx, env, {speech: (file, plain) => speech(file, codec, plain)}); }
 }

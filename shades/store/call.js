@@ -1,9 +1,11 @@
 // Calling the real Shades, the assistant on the glasses, from the watch. It works like a radio: ask, wait, hear.
-//   POST /ask?to=shades        (watch key) the recording. It waits here and the bell rings: {"h": what was heard, "q": number}
+//   POST /ask?to=shades        (watch key) the recording. It waits here and the bell rings: {"h": what was heard, "q": number}.
+//                              Without "h" the words were not ready in time; they follow in "r", below
 //   GET  /bell/<code>?after=N  (the door's; no key) {"summoned": true or false, "n": number}, held open until it rings.
 //                              For the assistant's small script, which wakes it. It says nothing else.
 //   GET  /question             (assistant key) {"n", "text": what was heard, "when"}; ?audio=1 gives the recording itself
-//   POST /answer               (assistant key) {"n", "text", "audio": MP3, WAV or Ogg/Opus as base64, "card"}
+//   POST /answer               (assistant key) {"n", "text", "audio": MP3, WAV or Ogg/Opus as base64, "card",
+//                              "plain": true to leave the sound as it is, not sung in the style of style.js}
 //   GET  /watch?q=N            (watch key) has the answer in "r" as soon as it is there
 // When the assistant is away or takes too long, the watch's own voice (voice.js) stands in and says so: "away": 1.
 // Questions, recordings and answers are only ever in memory, for 5 minutes at most, and never logged.
@@ -14,6 +16,7 @@ import {speakable} from './voice.js';
 export const GAP_MS = 2500;        // the script asks again and again; this is more than the gap between two asks
 export const NEAR_MS = 90000;      // and it may stay away from the bell while the assistant works on the last question
 export const RING_MS = 120000;     // a bell nobody answered goes quiet
+export const HEAR_MS = 2500;       // writing the question down can take 20 s on a bad day: the bell does not wait longer than this
 // the stand-in speaks after this long: nobody at the bell, nobody came for the question, no answer
 export const NOBODY_MS = 12000, LEFT_MS = 45000, LATE_MS = 120000;
 const MAX_ANSWER = 6 * 1024 * 1024, MAX_TEXT = 600;
@@ -34,15 +37,24 @@ export class Call {
   // ---- the watch asks ----
   async ask(audio, when) {
     const there = this.there();
-    let heard = null;              // null: this server could not listen, so the assistant has to
-    try { heard = await this.voice.hear(audio); } catch { /* the recording is still there */ }
-    if (heard !== null && !/[a-z0-9]/i.test(heard)) return json({h: '', a: '', v: 0, x: "DIDN'T HEAR YOU"});
-    if (!await there) return json({...await this.standIn(heard, when), away: 1});
+    // null: this server could not listen, so the assistant has to; undefined: it is still listening
+    const hearing = this.voice.hear(audio).catch(() => null);
+    const heard = await this.soon(HEAR_MS, hearing);
+    if (silent(heard)) return json(UNHEARD);
+    if (!await there) return json({...await this.standIn(await hearing, when), away: 1});
     this.number = Math.max(this.number + 1, Math.floor(this.now() / 1000) % 1e7);      // by the clock, like the voice's
-    const open = this.open = {n: this.number, at: this.now(), audio, heard, when, rang: false, taken: false, late: false, answer: null};
+    const open = this.open = {n: this.number, at: this.now(), audio, heard, hearing, owed: heard === undefined, when, rang: false, taken: false, late: false, answer: null};
+    if (heard === undefined) hearing.then(h => { open.heard = h; if (silent(h)) open.answer ??= UNHEARD; });
     this.after(FORGET_MS, () => { if (this.open === open) this.open = null; });
     for (const ws of this.listeners()) { ws.send(String(open.n)); ws.close(1000, 'rang'); open.rang = true; }
     return json({h: clean(heard, 80), a: '', v: 0, q: open.n});
+  }
+
+  // what a promise gives within so many milliseconds, or undefined
+  soon(ms, promise) {
+    let stop;
+    const late = new Promise(done => { stop = this.after(ms, () => done()); });
+    return Promise.race([promise, late]).finally(() => stop());
   }
 
   standIn(heard, when) { return heard === null ? {h: '', a: '', v: 0, x: 'NO ANSWER'} : this.voice.reply(heard, when); }
@@ -54,9 +66,9 @@ export class Call {
     if (o.answer) return {q: n, ...o.answer};
     if (!o.late && this.now() - o.at > (o.taken ? LATE_MS : o.rang ? LEFT_MS : NOBODY_MS)) {
       o.late = true;
-      Promise.resolve(this.standIn(o.heard, o.when)).then(r => { o.answer = {...r, away: 1}; });
+      o.hearing.then(h => silent(h) ? UNHEARD : this.standIn(h, o.when)).then(r => { o.answer ??= {...r, away: 1}; });
     }
-    return {q: n, ...(o.taken && !o.late && {k: 1})};       // k: the assistant has the question
+    return {q: n, ...(o.owed && o.heard && {h: clean(o.heard, 80)}), ...(o.taken && !o.late && {k: 1})};      // k: the assistant has the question
   }
 
   // ---- the bell ----
@@ -89,15 +101,17 @@ export class Call {
   }
 
   // ---- the assistant ----
-  question(q) {
+  async question(q) {
     this.seen();
-    const o = this.open;
-    if (!o || o.late || o.answer) return json({error: 'no question is waiting'}, 404);
+    const o = this.open, waiting = () => this.open === o && o && !o.late && !o.answer;
+    if (!waiting()) return json({error: 'no question is waiting'}, 404);
     o.taken = true;
     if (q.has('audio')) {
       return new Response(o.audio, {headers: {'Content-Type': o.audio[0] === 0x52 ? 'audio/wav' : 'audio/ogg', 'Cache-Control': 'no-store'}});
     }
-    return json({n: o.n, text: o.heard ?? '', when: o.when, ...(o.heard === null && {note: 'not transcribed: listen to /question?audio=1'})});
+    await this.soon(HEAR_MS, o.hearing);
+    if (!waiting()) return json({error: 'no question is waiting'}, 404);      // there was nothing to hear in it after all
+    return json({n: o.n, text: o.heard ?? '', when: o.when, ...(o.heard == null && {note: 'not transcribed: listen to /question?audio=1'})});
   }
 
   async answer(request) {
@@ -115,7 +129,7 @@ export class Call {
     if (b.card && !card) return json({error: 'card needs a title, a big value or rows'}, 400);
     let sound = null;
     if (b.audio) {
-      try { sound = this.speech(fromBase64(b.audio)); } catch (e) {
+      try { sound = this.speech(fromBase64(b.audio), b.plain === true); } catch (e) {
         return json({error: `audio refused: ${e.message}. Send MP3, WAV or Ogg/Opus as base64, or leave audio out: then the server speaks the text in a voice of its own`}, 400);
       }
     }
@@ -126,6 +140,9 @@ export class Call {
     return json({ok: true, ...(sound && {seconds: Math.round(sound.pcm.length / 1600) / 10})});
   }
 }
+
+const UNHEARD = {h: '', a: '', v: 0, x: "DIDN'T HEAR YOU"};
+const silent = heard => typeof heard === 'string' && !/[a-z0-9]/i.test(heard);
 
 function fromBase64(s) {
   let bytes;

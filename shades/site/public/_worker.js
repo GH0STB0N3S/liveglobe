@@ -14,8 +14,11 @@ export default {
     const code = /^\/bell\/([0-9a-f]{32})$/.exec(url.pathname)?.[1];
     if (request.method !== 'GET' || !code || await sha256(code) !== (env.BELL ?? BELL)) return new Response('not found', {status: 404});
     const number = (name, most, other) => /^\d{1,9}$/.test(url.searchParams.get(name) ?? '') ? Math.min(most, Number(url.searchParams.get(name))) : other;
-    const after = number('after', 1e9, 0), n = await listen(store(), after, 1000 * number('wait', 50, 25));
-    return new Response(JSON.stringify({summoned: n > 0, n: n || after}), {headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}});
+    const after = number('after', 1e9, 0), say = (o, status) => new Response(JSON.stringify(o), {status, headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}});
+    let n;
+    // an error, never a quick "no": a script that asks again at once would use up the day's free requests in hours
+    try { n = await listen(store(), after, 1000 * number('wait', 50, 25)); } catch { return say({error: 'the bell is out of order, try again in a few seconds'}, 503); }
+    return say({summoned: n > 0, n: n || after});
   },
 };
 
@@ -23,7 +26,10 @@ export default {
 // store has the other end of the line and sleeps.
 async function listen(store, after, ms) {
   const r = await store.fetch('https://store/bell?after=' + after, {headers: {Upgrade: 'websocket'}}), line = r.webSocket;
-  if (!line) return (await r.json()).n;          // it is already ringing
+  if (!line) {
+    if (!r.ok) throw new Error('store: ' + r.status);
+    return (await r.json()).n;                   // it is already ringing
+  }
   line.accept();
   let stop;
   const n = await new Promise(done => {
