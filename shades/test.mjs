@@ -1209,3 +1209,23 @@ test('sandbox: each key opens only its own side, and there is an end to how many
   assert.equal((await t.send({name: 'MORE', code: COUNT}))[0], 409);
   assert.equal((await t.send({name: 'N3', code: COUNT}))[1].changed, true);
 });
+
+test('a sandbox with many pictures: its texts come in parts for a watch that asks for that', async () => {
+  const t = shelf(), row = n => [...n.toString(3).padStart(6, '0')].map(d => 'WwK'[d].repeat(6)).join('');     // every row another one: the same text is sent only once
+  const S = Array.from({length: 12}, (_, p) => `picture(${JSON.stringify(Array.from({length: 24}, (_, y) => row(p * 24 + y)))}, 3)`);
+  const [status, made] = await t.send({name: 'BIG', code: `const S = [${S.join(', ')}]; let n = 0; function draw() { clear(); image(S[n], 130, 130); n = (n + 1) % 12; }`});
+  assert.equal(status, 200, made.error);
+  const [, old] = await t.box('after=0'), [, first] = await t.box('after=0&words=0');
+  assert.equal(old.ks, undefined);                               // an older app gets one piece, as before
+  assert.equal(first.ks, old.k.length);
+  assert.deepEqual([first.c, first.all, first.h], [old.c, old.all, old.h]);
+  let k = first.k, parts = 1;
+  while (k.length < first.ks) {
+    const [, next] = await t.box('name=BIG&words=' + k.length);
+    assert.ok(next.k.length > 0 && next.p === first.p && next.c === undefined);
+    assert.ok(JSON.stringify(next).length < 4500);
+    k = k.concat(next.k); parts++;
+  }
+  assert.deepEqual(k, old.k);
+  assert.ok(parts > 1, 'it was big enough to need parts');
+});

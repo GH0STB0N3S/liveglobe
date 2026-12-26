@@ -16,7 +16,7 @@ import {Trial, tryOut, lineAt} from './sandbox/try.js';
 import {WHY} from './sandbox/ops.js';
 import {fit, plain, kindOf, shape, short, unpack, bytes, MOST_BYTES} from './sandbox/state.js';
 
-export const NAME = 16, MANY = 40, PART = 1500, STAY = 15, LOOK_MS = 60 * 60 * 1000, NEW_S = 60 * 60, TELL_MS = 4000;
+export const NAME = 16, MANY = 40, PART = 1500, WORDS = 3000, STAY = 15, LOOK_MS = 60 * 60 * 1000, NEW_S = 60 * 60, TELL_MS = 4000;
 const MAX_POST = 60000, LOOKS = 12, ACTS = 60;
 const VARIABLE = /^[A-Za-z_$][\w$]*$/;
 
@@ -178,7 +178,7 @@ export class Shelf {
       const e = await this.find(q.get('name'));
       if (!e) return refuse('not found', 404);
       if (q.has('state')) { const held = await this.db.get('held ' + e.name); return held ? json(held.state) : refuse('nothing kept', 404); }
-      return json(await this.program(e, Number(q.get('at')) || 0, Number(q.get('most')) || PART, true));
+      return json(await this.program(e, Number(q.get('at')) || 0, Number(q.get('most')) || PART, true, 0, q));
     }
     let after = Number(q.get('after')) || 0;
     if (after > ix.n) after = 0;                           // a number of another server
@@ -192,17 +192,23 @@ export class Shelf {
     if (!next.length) return json({n: ix.n});
     const e = next[0];
     if (e.gone) return json({n: e.n, name: e.name, gone: 1});
-    if (e.p > after) return json(await this.program(e, 0, Number(q.get('most')) || PART, false, after));
+    if (e.p > after) return json(await this.program(e, 0, Number(q.get('most')) || PART, false, after, q));
     const box = await this.db.get('box ' + e.name);
     return json({n: e.n, name: e.name, p: e.p, v: fit(this.after(box.sets, after), box.kinds, tidy)});
   }
   // a program for the watch, its code in parts. n: the change up to which this tells everything; p: the change that brought
   // the program; v: values from the assistant that came after what the server keeps for it; held: 1 when it keeps something
-  async program(e, at, most, asked, after = 0) {
-    const box = await this.db.get('box ' + e.name), c = box.c.slice(at, at + Math.min(PART, Math.max(100, most)));
+  // Pictures made of letters are long texts among the constants k. A watch that says words=0 gets those in parts as well (all
+  // there are: ks), and then asks for words=<how many it has>; an older app gets them in one piece
+  async program(e, at, most, asked, after = 0, q = new URLSearchParams()) {
+    const box = await this.db.get('box ' + e.name), from = Number(q.get('words')) || 0;
+    let k = box.k;
+    if (q.has('words')) { let to = from, size = 0; while (to < k.length && (to === from || size < WORDS)) size += String(k[to++][1]).length + 8; k = k.slice(from, to); }
+    if (from) return {name: e.name, p: e.p, k};
+    const c = box.c.slice(at, at + Math.min(PART, Math.max(100, most)));
     if (at) return {name: e.name, p: e.p, at, c};
     const held = await this.db.get('held ' + e.name), v = this.after(box.sets, asked ? held?.state.b ?? 0 : after);
-    return {...(!asked && {n: e.n}), name: e.name, p: e.p, a: Math.round((this.now() - e.at) / 1000), s: e.stay, z: box.z, k: box.k,
+    return {...(!asked && {n: e.n}), name: e.name, p: e.p, a: Math.round((this.now() - e.at) / 1000), s: e.stay, z: box.z, k, ...(q.has('words') && {ks: box.k.length}),
       h: Object.fromEntries(Object.entries(box.h).map(([part, to]) => [part, [].concat(to)])), f: box.f, g: box.g, at: 0, c, all: box.c.length,
       ...(held && {held: 1}), ...(Object.keys(v).length && {v: fit(v, box.kinds, tidy)})};
   }
