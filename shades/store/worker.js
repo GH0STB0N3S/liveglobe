@@ -6,12 +6,14 @@
 //   GET  /picture         (watch key)     the filtered picture, as rows of letters
 //   POST /ask, GET /voice (watch key)     the watch's own voice, see voice.js
 //   POST /ask?to=shades, GET /question, POST /answer     the watch calls the real assistant, see call.js
+//   /sandbox, /look, /box                                small programs the assistant writes for the watch, see sandbox.js
 // This file is public: it holds only SHA-256 fingerprints of the two random 256-bit keys.
 import {filterPhoto} from './filter.js';
 import {json, clean, cleanCard} from './text.js';
 import {Inbox, timeLine} from './recording.js';
 import {Voice} from './voice.js';
 import {Call} from './call.js';
+import {Shelf} from './sandbox.js';
 
 export const KEYS = {
   watch: 'cd77cde319c34b8834af450b6160b113be22315dce6e0da111ed8429c45e2201',
@@ -21,11 +23,14 @@ export const KEYS = {
 const PATHS = {
   '/watch': ['watch', 'GET'], '/picture': ['watch', 'GET'], '/voice': ['watch', 'GET'], '/ask': ['watch', 'POST'],
   '/status': ['assistant', 'POST'], '/photo': ['assistant', 'POST'], '/question': ['assistant', 'GET'], '/answer': ['assistant', 'POST'],
+  '/sandbox': ['assistant', 'GET', 'POST'], '/sandbox/picture': ['assistant', 'GET'], '/box': ['watch', 'GET', 'POST'],
 };
 const STATES = ['idle', 'listening', 'thinking', 'talking'];
 export const STALE_S = 30;         // a status older than this counts as idle, unless it said how long it lasts
 export const KEEP_S = 15 * 60;     // a card or photo is deleted after this
 const MAX_JPEG = 3 * 1024 * 1024;
+
+const BAD_TIME = 't, d and w must look like 14:05, 2026-12-25 and Fri; u can only be us';
 
 const laterBy = (ms, fn) => { const id = setTimeout(fn, ms); return () => clearTimeout(id); };
 
@@ -42,17 +47,21 @@ export class ShadesStore {
     this.voice = new Voice(ctx.storage, env.AI, speech, now, after);
     this.call = new Call(ctx, this.voice, speech, now, after);
     this.inbox = new Inbox(after);
+    this.shelf = this.call.shelf = new Shelf(ctx.storage, this.call, now);
   }
 
   async fetch(request) {
-    const {pathname, searchParams} = new URL(request.url);
+    const {pathname, searchParams, origin} = new URL(request.url);
     // only the door comes this way, after it has checked the bell's code
     if (pathname === '/bell') return this.call.listen(Number(searchParams.get('after')));
-    const [who, method] = PATHS[pathname] ?? ['assistant', 'POST'];
+    const look = /^\/look\/([0-9a-f]{32})\.png$/.exec(pathname);
+    if (look && request.method === 'GET') return this.shelf.looked(look[1], searchParams);
+    const [who, ...methods] = PATHS[pathname] ?? ['assistant', 'POST'];
     const sent = /^Bearer ([0-9a-f]{64})$/.exec(request.headers.get('Authorization') || '');
     if (!sent || await sha256(sent[1]) !== this.keys[who]) return json({error: 'wrong or missing key'}, 401);
-    if (request.method !== method) return json({error: method + ' only'}, 405);
-    if (pathname === '/watch') return this.watch(searchParams.get('q'));
+    if (!methods.includes(request.method)) return json({error: methods.join(' or ') + ' only'}, 405);
+    const posted = request.method === 'POST';
+    if (pathname === '/watch') return this.watch(searchParams.get('q'), searchParams.get('b'));
     if (pathname === '/picture') return this.picture();
     if (pathname === '/ask') return this.ask(request, searchParams);
     if (pathname === '/voice') return this.voice.piece(searchParams);
@@ -60,15 +69,28 @@ export class ShadesStore {
     if (pathname === '/photo') return this.photo(request, searchParams);
     if (pathname === '/question') return this.call.question(searchParams);
     if (pathname === '/answer') return this.answer(request);
+    if (pathname === '/sandbox') return posted ? this.shelf.post(request, origin) : this.shelf.list(searchParams, origin);
+    if (pathname === '/sandbox/picture') return this.shelf.picture(searchParams.get('name'), searchParams);
+    if (pathname === '/box') return posted ? this.told(request, searchParams) : this.shelf.box(searchParams);
     return json({error: 'not found'}, 404);
   }
 
-  async ask(request, q) {
+  // the watch's time of day, and the sandbox that is open there; null when it is not written right
+  stamp(q) {
     const line = timeLine(q);
-    if (line === null) return json({error: 't, d and w must look like 14:05, 2026-12-25 and Fri; u can only be us'}, 400);
+    return line === null ? null : {line, t: q.get('t'), d: q.get('d'), us: q.has('u'), box: clean(q.get('box'), 16)};
+  }
+  async told(request, q) {
+    const stamp = this.stamp(q);
+    return stamp ? this.shelf.tell(request, q, stamp) : json({error: BAD_TIME}, 400);
+  }
+
+  async ask(request, q) {
+    const stamp = this.stamp(q);
+    if (!stamp) return json({error: BAD_TIME}, 400);
     const audio = await this.inbox.read(request, q);
     if (audio instanceof Response) return audio;           // not all of it yet, or refused
-    return q.get('to') === 'shades' ? this.call.ask(audio, {line, t: q.get('t'), d: q.get('d'), us: q.has('u')}) : this.voice.ask(audio, line);
+    return q.get('to') === 'shades' ? this.call.ask(audio, stamp) : this.voice.ask(audio, stamp.line);
   }
 
   async answer(request) {
@@ -79,7 +101,8 @@ export class ShadesStore {
   }
 
   // question: the number of the one the watch waits for, if it does
-  async watch(question) {
+  // number: the last change of the sandboxes it knows of
+  async watch(question, number) {
     const st = await this.db.get('state');
     const show = await this.db.get('show');
     const now = this.now();
@@ -92,6 +115,7 @@ export class ShadesStore {
       if (show.card) out.c = show.card;
       if (show.photo) out.p = show.photo;
     }
+    if (number !== null && await this.shelf.newer(Number(number) || 0)) out.b = 1;
     if (question) out.r = this.call.reply(Number(question));
     return json(out);
   }

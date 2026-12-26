@@ -14,7 +14,7 @@ const SAYS = {
   wind: "Here's the wind.", tomorrow: "Here's tomorrow.", sun: 'Sunrise and sunset.', moon: 'The moon tonight.', altitude: 'Your altitude.',
   pressure: 'The air pressure.', compass: 'Your compass.', where: 'You are here.', mark: 'Marking this spot.', back: 'Follow the arrow.',
   battery: "The watch's battery.", light: "Light's on.", red: 'Red light on.', sos: 'Flashing.', dark: "Light's off.", count: 'Plus one.',
-  help: "Here's what I can do.", louder: 'Louder.', quieter: 'Quieter.', bye: 'Later.',
+  help: "Here's what I can do.", louder: 'Louder.', quieter: 'Quieter.', bye: 'Later.', box: 'Here you go.',
 };
 const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen',
   'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];

@@ -3,7 +3,7 @@
 A private message box between the Shades assistant and its watch app (fenix8-face repo, `shades/`). It has nothing to do with Live Globe's planes.
 
 - `store/`: a Cloudflare Worker with one Durable Object. It holds the latest status and the latest card or filtered photo for 15 minutes, nothing older, and has no address of its own.
-- `site/`: the Pages project in front of it (`shades-link.pages.dev`), which passes on eight paths and keeps the bell (below).
+- `site/`: the Pages project in front of it (`shades-link.pages.dev`), which passes on a short list of paths and keeps the bell (below).
 - `store/filter.js`: the hologram and retro pixel filter. The photo itself is never saved, only the 96 x 66 block picture.
 - Two random keys: the watch's reads and asks questions, the assistant's writes and fetches the question the watch is waiting on. This repo is public and holds only their SHA-256 fingerprints. To change a key, make a new 64-character hex one, put its fingerprint in `store/worker.js` and deploy. The bell's code works the same way (32 characters, `site/public/_worker.js`).
 - `POST /status` takes an optional `ms` with `"talking"` (500 to 120000): how long the spoken answer lasts. The watch then stops exactly at its end; `GET /watch` gives the milliseconds left as `e`. Without it, talking ends after 30 seconds.
@@ -22,5 +22,10 @@ A private message box between the Shades assistant and its watch app (fenix8-fac
   - It listens with nova-3 (0.2 to 0.5 seconds for a short sentence, measured on 2026-12-26), and with Whisper (0.6 to 4 seconds) when that fails or hears nothing.
   - It runs on Cloudflare's Workers AI and stops for the day (`DAILY LIMIT`) at an estimated 8,000 of the 10,000 free units, counted before each call. Listening and the few words to a command go on until 9,500. The day starts at 00:00 UTC. Only this worker's use is counted.
   - The recording is dropped once it is turned into text, and nova-3 is told not to keep it for training. The last answer's speech and the last three questions and answers stay in memory for 5 minutes at most. Nothing said is saved or logged. Stored are only the day's use, a number, and the sound of set phrases like "Timer's off." (at most 200, none with a number in digits), so that they are there at once and cost nothing the next time.
+- `store/sandbox.js` and `store/sandbox/`: the sandbox, a page in the watch app that the assistant fills with small programs of its own (a scoreboard, a game). How to write and send one is in `SANDBOX.md`.
+  - The assistant sends the program's text (`POST /sandbox`). The server turns it into a list of plain numbers (`read.js`, `compile.js`), runs it with made-up presses to find mistakes (`try.js`), draws a picture of it (`paint.js`, with the watch's own letters from `fonts.js`, which `tools/shades/box_fonts.py` in the fenix8-face repo makes), and only then keeps it. The watch gets the numbers, never the text.
+  - `run.js` is the same machine as `Box.mc` in the watch app: change both together. `fuzz.mjs` makes random programs to compare them.
+  - A program can draw, count, keep time, buzz and send words to the assistant. Of the watch it reads the time and, if it asks, the motion sensor. It cannot reach the internet, the health numbers, the place or anything else.
+  - Programs, and what they held when SAVE was pressed, stay here until the assistant removes them, 40 at most. They can be read only with one of the two keys; a picture of the screen also through its own long random link, for an hour.
 - `lab/`: server parts of experiments (AI pictures and Spanish by voice, a connector for assistants). The live server does not use them. The watch parts are in the fenix8-face repo, `shades/lab/`.
 - `node --test shades/test.mjs` tests it. A push that changes this folder deploys it (`.github/workflows/shades-deploy.yml`).

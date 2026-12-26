@@ -5,7 +5,8 @@
 //                              {"h", "do": "timer 300", "a": "Five minutes. Go.", "v"}, see command.js and lines.js
 //   GET  /bell/<code>?after=N  (the door's; no key) {"summoned": true or false, "n": number}, held open until it rings.
 //                              For the assistant's small script, which wakes it. It says nothing else.
-//   GET  /question             (assistant key) {"n", "text": what was heard, "when"}; ?audio=1 gives the recording itself
+//   GET  /question             (assistant key) {"n", "text": what was heard, "when"}; ?audio=1 gives the recording itself.
+//                              With "sandbox" when one was open, and "pressed": true when the sandbox itself sent the words
 //   POST /answer               (assistant key) {"n", "text", "audio": MP3, WAV or Ogg/Opus as base64, "card",
 //                              "plain": true to leave the voice as it is, not sung in the style of style.js}
 //   GET  /watch?q=N            (watch key) has the answer in "r" as soon as it is there
@@ -16,6 +17,7 @@ import {FORGET_MS} from './recording.js';
 import {speakable} from './voice.js';
 import {command} from './command.js';
 import {says} from './lines.js';
+import {opens} from './sandbox.js';
 
 export const GAP_MS = 2500;        // the script asks again and again; this is more than the gap between two asks
 export const NEAR_MS = 90000;      // and it may stay away from the bell while the assistant works on the last question
@@ -36,6 +38,7 @@ export class Call {
     this.number = 0;
     this.seenAt = -Infinity;       // when the assistant, or its script, was last here
     this.arrived = () => {};
+    this.shelf = null;             // the sandboxes (sandbox.js)
   }
 
   // ---- the watch asks ----
@@ -47,12 +50,21 @@ export class Call {
     const now = await this.atOnce(heard, when);
     if (now) return json(now);
     if (!await there) return json(await this.standIn(await hearing, when));
-    this.number = Math.max(this.number + 1, Math.floor(this.now() / 1000) % 1e7);      // by the clock, like the voice's
-    const open = this.open = {n: this.number, at: this.now(), audio, heard, hearing, owed: heard === undefined, when, rang: false, taken: false, late: false, answer: null};
+    const open = this.ring({audio, heard, hearing, owed: heard === undefined, when});
     if (heard === undefined) hearing.then(async h => { open.heard = h; const r = await this.atOnce(h, when); open.answer ??= r; });
+    return json({h: clean(heard, 80), a: '', v: 0, q: open.n});
+  }
+  // words from a sandbox, after a press in it. Nobody stands in for the assistant here: only it knows what they mean
+  async told(text, when) {
+    if (!await this.there()) return json({x: 'SHADES IS AWAY'});
+    return json({q: this.ring({audio: null, heard: text, hearing: Promise.resolve(text), owed: false, when, told: true}).n});
+  }
+  ring(what) {
+    this.number = Math.max(this.number + 1, Math.floor(this.now() / 1000) % 1e7);      // by the clock, like the voice's
+    const open = this.open = {n: this.number, at: this.now(), ...what, rang: false, taken: false, late: false, answer: null};
     this.after(FORGET_MS, () => { if (this.open === open) this.open = null; });
     for (const ws of this.listeners()) { ws.send(String(open.n)); ws.close(1000, 'rang'); open.rang = true; }
-    return json({h: clean(heard, 80), a: '', v: 0, q: open.n});
+    return open;
   }
 
   // what a promise gives within so many milliseconds, or undefined
@@ -66,7 +78,7 @@ export class Call {
   // draw is made here, so that Shades can say what came out.
   async atOnce(heard, when) {
     if (silent(heard)) return {h: '', a: '', v: 0, x: "DIDN'T HEAR YOU"};
-    const what = command(heard), h = clean(heard, 80);
+    const what = opens(heard, await this.shelf.names()) ?? command(heard), h = clean(heard, 80);
     if (what === 'again') return this.voice.again(h);
     if (!what) return null;
     const line = DRAWS[what] ? `${what} ${DRAWS[what]()}` : what, say = says(line, when);
@@ -88,6 +100,7 @@ export class Call {
     if (o.answer) return {q: n, ...o.answer};
     if (!o.late && this.now() - o.at > (o.taken ? LATE_MS : o.rang ? LEFT_MS : NOBODY_MS)) {
       o.late = true;
+      if (o.told) return {q: n, ...(o.answer = {x: 'NO ANSWER'})};
       o.hearing.then(h => this.standIn(h, o.when)).then(r => { o.answer ??= r; });
     }
     return {q: n, ...(o.owed && o.heard && {h: clean(o.heard, 80)}), ...(o.taken && !o.late && {k: 1})};      // k: the assistant has the question
@@ -129,11 +142,13 @@ export class Call {
     if (!waiting()) return json({error: 'no question is waiting'}, 404);
     o.taken = true;
     if (q.has('audio')) {
+      if (!o.audio) return json({error: 'there is no recording: a sandbox sent these words'}, 404);
       return new Response(o.audio, {headers: {'Content-Type': o.audio[0] === 0x52 ? 'audio/wav' : 'audio/ogg', 'Cache-Control': 'no-store'}});
     }
     await this.soon(HEAR_MS, o.hearing);
     if (!waiting()) return json({error: 'no question is waiting'}, 404);      // there was nothing to hear in it after all
-    return json({n: o.n, text: o.heard ?? '', when: o.when.line, ...(o.heard == null && {note: 'not transcribed: listen to /question?audio=1'})});
+    const sandbox = await this.shelf.brief(o.when.box);
+    return json({n: o.n, text: o.heard ?? '', when: o.when.line, ...(sandbox && {sandbox}), ...(o.told && {pressed: true}), ...(o.heard == null && {note: 'not transcribed: listen to /question?audio=1'})});
   }
 
   async answer(request) {

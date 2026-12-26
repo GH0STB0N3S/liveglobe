@@ -11,6 +11,11 @@ import {says} from './store/lines.js';
 import {speech, wav, LONGEST_S} from './store/sound.js';
 import {style} from './store/style.js';
 import door from './site/public/_worker.js';
+import {opens, MANY} from './store/sandbox.js';
+import {compile} from './store/sandbox/compile.js';
+import {tryOut} from './store/sandbox/try.js';
+import {Run} from './store/sandbox/run.js';
+import {maker, ours, reallyRun} from './store/sandbox/fuzz.mjs';
 import {jpegSize, paint, W, H} from './store/filter.js';
 
 const WK = 'a'.repeat(64), AK = 'b'.repeat(64);
@@ -1016,4 +1021,184 @@ test('call: a question is forgotten after 5 minutes, and nothing of it is stored
     assert.deepEqual(await t.r(q), {q, x: 'NO ANSWER'});
   } finally { Object.assign(console, real); }
   assert.deepEqual(logged, []);
+});
+
+// ---- sandboxes: programs from the assistant, see SANDBOX.md ----
+const COUNT = 'let n = 0;\nfunction up() { n++; }\nfunction draw() { clear(); text(n, 130, 130, HUGE); }';
+function shelf(parts) {
+  const t = radio(parts), read = async r => [r.status, await r.json()];
+  return {...t, send: async b => read(await t.out('/sandbox', 'POST', AK, say(b))), see: async (q = '') => read(await t.out('/sandbox' + q, 'GET', AK)),
+    box: async q => read(await t.out('/box?' + q, 'GET', WK)), told: async (name, b) => read(await t.out('/box' + TO + '&name=' + name, 'POST', WK, say(b)))};
+}
+const MD = readFileSync(new URL('./SANDBOX.md', import.meta.url), 'utf8');
+
+test('sandbox: every program in the guide works, and nothing is wrong with it', () => {
+  const all = [...MD.matchAll(/```js\n([\s\S]*?)```/g)].map(m => tryOut(compile(m[1]), new Date(1e12)));
+  assert.equal(all.length, 5);
+  for (const r of all) assert.deepEqual([r.stop, r.notes], [undefined, []]);
+});
+test('sandbox: programs give what JavaScript gives', () => {
+  let same = 0;
+  for (let s = 1; s <= 60; s++) {
+    const text = maker(s * 7919)(), got = [];
+    let js, p;
+    try { js = reallyRun(text, 3); p = compile(ours(text)); } catch { continue; }
+    try {
+      const r = new Run(p, {draw() {}, width: x => x.length, clock: () => 0, tilt: () => 0, log: x => got.push(x)});
+      r.call('main');
+      for (let i = 0; i < 3; i++) r.call('up');
+    } catch (e) { if (e.why !== 1) throw e; js = js.slice(0, got.length); }      // JavaScript gives undefined outside a list, here it is a stop
+    assert.deepEqual(got.join('\n'), js.join('\n'), 'program ' + s);
+    same++;
+  }
+  assert.ok(same > 50);
+});
+test('sandbox: a new one comes to the watch, ready to run', async () => {
+  const t = shelf();
+  assert.deepEqual([await t.box('after=0'), (await (await t.out('/watch?b=0', 'GET', WK)).json()).b], [[200, {n: 0}], undefined]);
+  const [status, made] = await t.send({name: 'Ping Pong', code: COUNT, stay: 30});
+  assert.equal(status, 200);
+  const {look, ...rest} = made;
+  assert.deepEqual(rest, {ok: true, name: 'PING PONG', made: true});
+  assert.match(look, /^https:\/\/x\/look\/[0-9a-f]{32}\.png$/);
+  assert.equal((await (await t.out('/watch?b=0', 'GET', WK)).json()).b, 1);
+  assert.equal((await t.watch()).b, undefined, 'an older app is told nothing');
+  t.clock.t += 5000;
+  const [, p] = await t.box('after=0');
+  assert.deepEqual([p.n, p.p, p.name, p.a, p.s, p.at, p.all, p.c.length, p.g], [1, 1, 'PING PONG', 5, 30, 0, p.c.length, p.c.length, [['n', p.g[0][1], 0, 1]]]);
+  assert.ok(p.c.every(Number.isInteger) && Object.values(p.h).every(Array.isArray));
+  assert.equal((await t.see())[1].sandboxes[0].watch, 'not yet');
+  assert.deepEqual(await t.box('after=1'), [200, {n: 1}]);
+  assert.equal((await t.see())[1].sandboxes[0].watch, 'has it');
+  assert.deepEqual(await t.box('list=1'), [200, {l: ['PING PONG']}]);
+  const first = await t.box('name=PING%20PONG&most=100'), c = first[1].c;
+  while (c.length < p.all) c.push(...(await t.box(`name=PING%20PONG&most=100&at=${c.length}`))[1].c);
+  assert.deepEqual(c, p.c, 'in parts it is the same');
+});
+test('sandbox: what is wrong is said with its line, and changes nothing', async () => {
+  const t = shelf();
+  await t.send({name: 'A', code: COUNT});
+  const bad = async (b, status, words) => { const [s, r] = await t.send(b); assert.equal(s, status, say(b).slice(0, 60)); assert.match(r.error, words); };
+  await bad({name: 'A', code: 'let n = 0;\nfunction draw() { clear(); txet(n, 1, 1); }'}, 400, /^line 2: there is no function txet/);
+  await bad({name: 'A', code: 'let l = [];\nfunction up() {\n  l.pop(); }\nfunction draw() { clear(); }'}, 400, /^line 3: it stops after up\(\).*: the list is empty/);
+  await bad({name: 'A', code: 'function draw() { while (true) { } }'}, 400, /^line 1: .*too much work/);
+  await bad({name: 'A', code: 5}, 400, /text/);
+  await bad({name: 'A'}, 400, /"code", "set" or "remove"/);
+  await bad({name: 'A', code: COUNT, stay: 241}, 400, /1 to 240/);
+  await bad({code: COUNT}, 400, /name/);
+  await bad({name: 'SEVENTEEN LETTERS', code: COUNT}, 400, /16 letters/);
+  await bad({name: 'A', set: {m: 1}}, 400, /no variable m .*n/);
+  await bad({name: 'A', set: {n: 'x'}}, 400, /n has to be a number/);
+  await bad({name: 'A', set: {}}, 400, /variable: value/);
+  await bad({name: 'B', set: {n: 1}}, 404, /no sandbox B; there is A/);
+  await bad({name: 'B', remove: true}, 404, /no sandbox B/);
+  assert.equal((await t.out('/sandbox', 'POST', AK, 'x'.repeat(60001))).status, 413);
+  assert.equal((await t.out('/sandbox', 'POST', AK, '{')).status, 400);
+  assert.deepEqual([(await t.see('?name=a'))[1].code, (await t.box('after=1'))[1]], [COUNT, {n: 1}]);
+});
+test('sandbox: new values, a new version and a removal follow one after the other', async () => {
+  const t = shelf(), code = 'let n = 0, l = [];\nfunction up() { n++; l.push(n); }\nfunction draw() { clear(); text(n + l.length, 130, 130); }';
+  await t.send({name: 'A', code});
+  await t.send({name: 'A', set: {n: 5}});
+  await t.send({name: 'A', set: {l: [1, 2.5]}});
+  assert.deepEqual((await t.box('after=1'))[1], {n: 3, name: 'A', p: 1, v: {g: {n: 5, l: [0]}, o: [[1, 2.5]]}}, 'all that is newer at once');
+  assert.deepEqual((await t.box('after=2'))[1].v, {g: {l: [0]}, o: [[1, 2.5]]});
+  assert.deepEqual((await t.box('after=0'))[1].v.g, {n: 5, l: [0]}, 'or with the program');
+  // n stays what it was, l becomes something else, m is new
+  await t.send({name: 'A', code: 'let m = 0, n = 0, l = "";\nfunction up() { n++; m++; l += "X"; }\nfunction draw() { clear(); text(l + n + m, 130, 130); }'});
+  const [, p] = await t.box('after=3');
+  assert.deepEqual([p.n, p.p, Object.fromEntries(p.g.map(v => [v[0], v[3]])), p.v], [4, 4, {m: 4, n: 1, l: 4}, undefined], 'and values it already has are not sent again');
+  await t.send({name: 'B', code: COUNT});
+  assert.deepEqual((await t.send({name: 'a', remove: true}))[1], {ok: true, name: 'A', removed: true});
+  assert.equal((await t.box('after=4'))[1].name, 'B');
+  assert.deepEqual((await t.box('after=5'))[1], {n: 6, name: 'A', gone: 1});
+  assert.deepEqual([(await t.box('after=6'))[1], (await t.box('name=A'))[0], (await t.box('list=1'))[1]], [{n: 6}, 404, {l: ['B']}]);
+  assert.deepEqual((await t.box('after=99'))[1].name, 'B', 'a number from somewhere else counts as none');
+  t.clock.t += 3601 * 1000;
+  assert.deepEqual((await t.box('after=0'))[1], {n: 6}, 'a watch that knows nothing gets only what is new');
+});
+test('sandbox: what the watch saves comes back to it, and the assistant can read it', async () => {
+  const t = shelf();
+  await t.send({name: 'A', code: 'let n = 0, who = [{name: "ME", at: 1}];\nfunction up() { n++; who.push({name: "YOU", at: n}); }\nfunction draw() { clear(); text(n + who[0].name, 130, 130); }'});
+  assert.deepEqual([(await t.box('name=A'))[1].held, (await t.box('name=A&state=1'))[0]], [undefined, 404]);
+  const state = {g: {n: 3, who: [0]}, o: [[[1]], ['ME', 0.1]], t: 12.5, n: 1};
+  assert.deepEqual(await t.told('A', {save: state, b: 1}), [200, {ok: 1}]);
+  assert.equal((await t.box('name=A'))[1].held, 1);
+  assert.deepEqual((await t.box('name=A&state=1'))[1], {...state, b: 1});
+  assert.deepEqual((await t.see('?name=A'))[1].holds, {n: 3, who: [{name: 'ME', at: 0.1}]});
+  await t.send({name: 'A', set: {n: 9}});
+  assert.deepEqual((await t.box('name=A'))[1].v, {g: {n: 9}, o: []}, 'only the values that came after it');
+  for (const b of [{save: {}}, {save: {...state, o: [1]}}, {save: {...state, g: {n: 'x'.repeat(27000)}}}, {}, null]) assert.equal((await t.told('A', b))[0], 400);
+  assert.equal((await t.told('B', {save: state}))[0], 404);
+  await t.told('A', {stopped: [2, 0, 1]});
+  assert.deepEqual((await t.see('?name=A'))[1].stopped.map(s => [s.line, s.why]), [[1, 'the list is empty']]);
+});
+test('sandbox: words from it wake the assistant, and nobody stands in', async () => {
+  const t = shelf();
+  await t.send({name: 'A', code: COUNT});
+  const alone = t.told('A', {tell: 'LIGHTS OFF'});
+  await until(() => t.timers.size);
+  await t.pass(GAP_MS);
+  assert.deepEqual((await alone)[1], {x: 'SHADES IS AWAY'});
+  const {rung} = await t.wait();
+  assert.deepEqual((await t.told('A', {tell: 'LIGHTS OFF'}))[1], {x: 'TOO FAST'});
+  t.clock.t += 4000;
+  const [, {q}] = await t.told('A', {tell: ' lights off '});
+  assert.equal((await rung).n, q);
+  const asked = await t.question();
+  assert.deepEqual([asked.text, asked.pressed, asked.sandbox, asked.when.slice(0, 19)], ['lights off', true, {name: 'A'}, 'The watch says it i']);
+  assert.equal((await t.out('/question?audio=1', 'GET', AK)).status, 404);
+  assert.equal((await t.reply({n: q, text: 'Done.'}))[0], 200);
+  assert.equal((await t.r(q)).a, 'DONE.');
+  t.clock.t += 5000;
+  const again = (await t.told('A', {tell: 'X'}))[1].q;
+  t.clock.t += LATE_MS;
+  assert.deepEqual([await t.r(again), await t.r(again)], [{q: again, x: 'NO ANSWER'}, {q: again, x: 'NO ANSWER'}]);
+  assert.deepEqual(t.ai.calls.map(c => c.n), ['mouth'], 'only to speak the answer');
+  assert.deepEqual((await t.see('?name=A'))[1].told.map(x => x.text), ['LIGHTS OFF', 'lights off', 'X']);
+});
+test('sandbox: a question asked while it is open says so, and "open" opens it', async () => {
+  let words = 'Make it bigger.';
+  const t = shelf({ears: () => ({text: words})});
+  await t.send({name: 'PING PONG', code: COUNT});
+  const {rung} = await t.wait();
+  await t.out('/ask' + TO + '&box=PING%20PONG', 'POST', WK, ogg());
+  await rung;
+  assert.deepEqual((await t.question()).sandbox, {name: 'PING PONG'});
+  for (const [say_, line] of [['Open the ping pong.', 'box PING PONG'], ['play pingpong', 'box PING PONG'], ['Show my sandboxes', 'box'], ['open radar', 'radar']]) {
+    words = say_;
+    assert.equal((await t.call()).do, line, say_);
+  }
+  assert.equal(says('box PING PONG', {}), 'Here you go.');
+});
+test('sandbox: which words open one', () => {
+  const names = ['PING PONG', 'TIMER', 'SNAKE-2', 'GAME'];
+  for (const [heard, line] of [['Open ping pong.', 'box PING PONG'], ['Hey Shades, open up my Ping-Pong game, please', 'box PING PONG'], ['open timer', 'box TIMER'], ['play snake 2', 'box SNAKE-2'], ['open the game', 'box GAME'],
+    ['show me the sandbox', 'box'], ['open sand boxes', 'box'], ['open sandbox timer', 'box TIMER'], ['set a timer', null], ['open the door', null], ['is ping pong fun', null], ['', null], [null, null]]) assert.equal(opens(heard, names), line, heard);
+});
+test('sandbox: pictures of it', async () => {
+  const t = shelf(), [, made] = await t.send({name: 'A', code: COUNT + '\nfunction down() { if (n === 2) { let l = []; l.pop(); } }'});
+  const look = async (path, key) => { const r = await t.out(path, 'GET', key); return r.status === 200 ? Buffer.from(await r.arrayBuffer()).toString('hex') : r.status; };
+  const path = new URL(made.look).pathname, zero = await look(path), one = await look(path + '?do=up');
+  assert.match(zero, /^89504e470d0a1a0a/);
+  assert.notEqual(zero, one);
+  assert.equal(await look('/sandbox/picture?name=a&do=up', AK), one);
+  await t.told('A', {save: {g: {n: 1}, o: [], t: 0, n: 1}, b: 1});
+  assert.deepEqual([await look(path), await look(path + '?held=0')], [one, zero], 'with what the owner has in it');
+  await t.send({name: 'A', set: {n: 0}});
+  assert.equal(await look(path), zero);
+  assert.equal(await look(path + '?do=jump'), 400);
+  assert.deepEqual(await (await t.out(path + '?do=up,up,down')).json(), {error: 'line 4: it stops: the list is empty'});
+  assert.equal(await look('/look/' + '0'.repeat(32) + '.png'), 404);
+  t.clock.t += 3600 * 1000;
+  assert.equal(await look(path), 404, 'good for an hour');
+});
+test('sandbox: each key opens only its own side, and there is an end to how many', async () => {
+  const t = shelf();
+  for (const [path, method, key] of [['/sandbox', 'GET', WK], ['/sandbox', 'POST', WK], ['/sandbox/picture?name=A', 'GET', WK], ['/box?after=0', 'GET', AK], ['/box?name=A', 'POST', AK], ['/sandbox', 'GET', null]]) {
+    assert.equal((await t.out(path, method, key, method === 'POST' ? '{}' : undefined)).status, 401, path);
+  }
+  for (let i = 0; i < MANY; i++) assert.equal((await t.send({name: 'N' + i, code: COUNT}))[0], 200);
+  assert.equal((await t.send({name: 'MORE', code: COUNT}))[0], 409);
+  assert.equal((await t.send({name: 'N3', code: COUNT}))[1].changed, true);
 });
