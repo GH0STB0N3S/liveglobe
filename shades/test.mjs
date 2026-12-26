@@ -216,7 +216,7 @@ test('voice: a question gets a text answer, a card and speech', async () => {
   const [ears] = t.ai.of('ears'), [brain] = t.ai.of('brain'), [mouth] = t.ai.of('mouth');
   assert.deepEqual({...ears, audio: ears.audio.contentType}, {audio: 'audio/ogg', language: 'en', smart_format: true, mip_opt_out: true}, 'and never for training');
   assert.deepEqual(await t.ai.heard(0), ogg());
-  assert.match(brain.messages[0].content, /You are Shades/);
+  assert.match(brain.messages[0].content, /You are Ghost/);
   assert.match(brain.messages[0].content, /Fri 2026-12-25 14:05/);
   assert.match(brain.messages[0].content, /Use feet/);
   assert.deepEqual(brain.messages.slice(1), [{role: 'user', content: 'What is the tallest mountain?'}]);
@@ -950,7 +950,7 @@ test('command: what people say, as the watch understands it', () => {
     'Alarm for 7 PM tomorrow.': 'alarm 7:00pt', 'Wake me tomorrow at 7.': 'alarm 7:00t', 'Wake me up tomorrow morning at 7.': 'alarm 7:00at', 'Alarm tonight at 9:15.': 'alarm 9:15p',
     'Alarm tomorrow at noon.': 'alarm 12:00pt',
     'Wake me at 6 in the morning.': 'alarm 6:00a', 'Alarm at noon': 'alarm 12:00p', 'Set an alarm for midnight.': 'alarm 12:00a', 'Alarm at 12:00': 'alarm 12:00', 'Alarm off.': 'alarm stop',
-    'Start a run': 'sport run', "Let's go running.": 'sport run', 'End workout.': 'finish', 'Stop.': 'stop', 'Lap!': 'lap', 'Hey Shades, stop.': 'stop',
+    'Start a run': 'sport run', "Let's go running.": 'sport run', 'End workout.': 'finish', 'Stop.': 'stop', 'Lap!': 'lap', 'Hey Shades, stop.': 'stop', 'Hey Ghost, stop.': 'stop', 'Ghost, set a timer for ten minutes.': 'timer 600',
     "What's my heart rate?": 'heart', 'How many steps did I take today?': 'steps', 'What\u2019s the weather like tomorrow?': 'tomorrow', 'Will it rain today?': 'rain',
     'Turn on the flashlight.': 'light', 'Turn off the light.': 'dark', 'Take me back to my spot.': 'back', 'Mark this place.': 'mark',
     'Flip a coin.': 'coin', 'Plus one.': 'count', 'Good night.': 'bye', 'Goodbye, Shades.': 'bye', 'Open the radar.': 'radar', 'Say that again.': 'again',
@@ -1146,7 +1146,7 @@ test('sandbox: words from it wake the assistant, and nobody stands in', async ()
   const alone = t.told('A', {tell: 'LIGHTS OFF'});
   await until(() => t.timers.size);
   await t.pass(GAP_MS);
-  assert.deepEqual((await alone)[1], {x: 'SHADES IS AWAY'});
+  assert.deepEqual((await alone)[1], {x: 'GH0ST IS AWAY'});
   const {rung} = await t.wait();
   assert.deepEqual((await t.told('A', {tell: 'LIGHTS OFF'}))[1], {x: 'TOO FAST'});
   t.clock.t += 4000;
@@ -1180,7 +1180,7 @@ test('sandbox: a question asked while it is open says so, and "open" opens it', 
 });
 test('sandbox: which words open one', () => {
   const names = ['PING PONG', 'TIMER', 'SNAKE-2', 'GAME'];
-  for (const [heard, line] of [['Open ping pong.', 'box PING PONG'], ['Hey Shades, open up my Ping-Pong game, please', 'box PING PONG'], ['open timer', 'box TIMER'], ['play snake 2', 'box SNAKE-2'], ['open the game', 'box GAME'],
+  for (const [heard, line] of [['Open ping pong.', 'box PING PONG'], ['Hey Shades, open up my Ping-Pong game, please', 'box PING PONG'], ['Hey Ghost, open ping pong', 'box PING PONG'], ['open timer', 'box TIMER'], ['play snake 2', 'box SNAKE-2'], ['open the game', 'box GAME'],
     ['show me the sandbox', 'box'], ['open sand boxes', 'box'], ['open sandbox timer', 'box TIMER'], ['set a timer', null], ['open the door', null], ['is ping pong fun', null], ['', null], [null, null]]) assert.equal(opens(heard, names), line, heard);
 });
 test('sandbox: pictures of it', async () => {

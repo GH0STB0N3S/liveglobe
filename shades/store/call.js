@@ -56,7 +56,7 @@ export class Call {
   }
   // words from a sandbox, after a press in it. Nobody stands in for the assistant here: only it knows what they mean
   async told(text, when) {
-    if (!await this.there()) return json({x: 'SHADES IS AWAY'});
+    if (!await this.there()) return json({x: 'GH0ST IS AWAY'});
     return json({q: this.ring({audio: null, heard: text, hearing: Promise.resolve(text), owed: false, when, told: true}).n});
   }
   ring(what) {

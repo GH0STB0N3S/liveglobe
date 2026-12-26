@@ -255,7 +255,7 @@ const tidy = s => s.normalize('NFKD').replace(/[\u2018\u2019]/g, "'").replace(/[
 // "open the ping pong score" when there is one of that name, "show my sandboxes": 'box PING PONG' and 'box', else null.
 export function opens(heard, names) {
   const plainly = s => s.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
-  const said = /^(?:(?:HEY |OK |OKAY )?SHADES )?(?:PLEASE )?(?:OPEN(?: UP)?|PLAY|LAUNCH|SHOW(?: ME)?|BRING UP)(?: (?:THE|MY|A))?(?: SANDBOX(?= .))? (.+?)(?: PLEASE)?$/.exec(plainly(heard ?? ''))?.[1];
+  const said = /^(?:(?:HEY |OK |OKAY )?(?:SHADES|GHOST|GH0ST) )?(?:PLEASE )?(?:OPEN(?: UP)?|PLAY|LAUNCH|SHOW(?: ME)?|BRING UP)(?: (?:THE|MY|A))?(?: SANDBOX(?= .))? (.+?)(?: PLEASE)?$/.exec(plainly(heard ?? ''))?.[1];
   if (!said) return null;
   if (/^SAND ?BOX(ES)?$/.test(said)) return 'box';
   const tight = s => plainly(s).replace(/ /g, '');

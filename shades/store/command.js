@@ -9,7 +9,7 @@ const FORMS = `second=seconds,sec,secs minute=minutes,min,mins hour=hours,hr,hrs
 lap=laps finish=finished run=running,runs jog=jogging walk=walking bike=cycling,bicycle,biking ride=riding hike=hiking
 swim=swimming workout=workouts row=rowing ski=skiing climb=climbing steps=step stress=stressed breathing=breath,breathe
 floors=floor calories=calorie rain=raining light=lights number=numbers command=commands
-count=counter,counting thanks=thank shades=shade quiet=quieter stars=star half am pm morning evening afternoon noon midnight
+count=counter,counting thanks=thank shades=shade ghost=ghosts,gh0st quiet=quieter stars=star half am pm morning evening afternoon noon midnight
 today tomorrow date stopwatch countdown wake set start begin go stop pause continue cancel clear reset delete end save add
 again repeat gym strength yoga training exercise golf tennis football basketball heart rate pulse battery body energy recovery
 oxygen stairs distance activity weather temperature hot cold wind sun sunrise sunset moon altitude height elevation pressure
@@ -30,7 +30,7 @@ const SPORTS = list('run jog walk bike ride hike swim workout gym strength yoga 
 const OFF = list('stop cancel clear delete off end finish');
 const LIGHTS = list('light flashlight torch flash emergency');
 const PLACES = list('place spot position location');
-const POLITE = list('hey hello shades thanks');
+const POLITE = list('hey hello shades ghost thanks');
 // one thing asked for by its own name
 const ONE = new Map(Object.entries({time: 'time', date: 'date day', battery: 'battery', heart: 'heart pulse', steps: 'steps', body: 'energy',
   stress: 'stress', calories: 'calories', distance: 'distance', floors: 'floors stairs', oxygen: 'oxygen', breath: 'breathing',
