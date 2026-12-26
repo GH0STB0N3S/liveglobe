@@ -4,13 +4,14 @@
 //   GET  /voice?v=N&i=K                         the K-th piece of the speech, of 8000 bytes or of &b=: Ogg/Opus (&f=wav for WAV); with &j=1 the
 //                                               jaw's movement comes first, a digit for every 50 ms after two bytes that
 //                                               say how many (the low one first). Also gives out the real Shades' answers
-// Questions, answers and speech are only ever in memory, for 5 minutes at most, and never logged. The one thing
-// stored is the day's use of the AI allowance, a number.
+// Questions, answers and speech are only ever in memory, for 5 minutes at most, and never logged. All that is stored is
+// the day's use of the AI allowance, a number, and the sound of set phrases like "Timer's off." (startLine).
 import {json, clean, cleanCard} from './text.js';
 import {audioSeconds, FORGET_MS} from './recording.js';
 import {wav} from './sound.js';
 
-const EARS = '@cf/openai/whisper-large-v3-turbo';
+const EARS = '@cf/deepgram/nova-3';                          // 0.2 to 0.5 s for a short sentence (measured 2026-12-26) ...
+const SPARE_EARS = '@cf/openai/whisper-large-v3-turbo';      // ... and 0.6 to 4 s, some days 20
 const BRAIN = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const SPARE_BRAIN = '@cf/meta/llama-3.1-8b-instruct-fp8';
 const MOUTH = '@cf/deepgram/aura-1';
@@ -18,7 +19,10 @@ const MOUTH = '@cf/deepgram/aura-1';
 export const PIECE = 8000;             // bytes of speech in one answer to the watch
 export const VOICE_WAIT_MS = 20000;    // how long /voice waits for speech still being made
 export const AI_WAIT_MS = 20000;       // a model slower than this has failed, or the next question would wait for ever
+export const EARS_WAIT_MS = 4000;      // the quick ears; after that the spare ones try
 export const DAY_LIMIT = 8000;         // neurons; the account's free allowance is 10,000 a UTC day
+export const SHORT_LIMIT = 9500;       // for listening and the few words to a command: they go on when long answers have used up the day
+const MAX_LINES = 200, LINE = 'line1 ';      // sounds of such words that are kept, and their name: count up when the voice changes
 const MAX_TOKENS = 220, MAX_SAY = 240;
 
 const PROMPT = `You are Shades, a dry, warm chrome skull in sunglasses living on the owner's wrist watch.
@@ -50,7 +54,8 @@ const ANSWER = {
 // What each call costs, in neurons, estimated on the high side.
 const tokens = s => Math.ceil(s.length / 3);
 export const cost = {
-  hear: seconds => 47 * Math.max(0.25, seconds / 60),
+  hear: seconds => 473 * Math.max(3, seconds) / 60,
+  hearAgain: seconds => 47 * Math.max(0.25, seconds / 60),
   think: input => (26.7 * tokens(input) + 204.8 * MAX_TOKENS) / 1000,
   speak: say => 1364 * say.length / 1000,
 };
@@ -68,6 +73,8 @@ export class Voice {
     this.number = 0;
     this.talk = [];        // the last question and answer pairs, for follow-ups
     this.last = null;      // the last speech: its number, the sound, and the forms it was asked for in
+    this.said = null;      // the last words, for "say that again"
+    this.full = false;     // the day's allowance had no room for the last call
   }
 
   async ask(audio, when) {
@@ -91,15 +98,25 @@ export class Voice {
       if (!a) return nothing('NO ANSWER', h);
       this.remember(heard, say);
       const v = await this.startSpeech(say);
+      this.answered(a, card, v);
       return {h, a, ...(card && {c: card}), v};
     } catch (e) {
       return e instanceof DailyLimit ? nothing('DAILY LIMIT') : nothing('NO ANSWER', h);
     }
   }
 
+  // What was said. When the quick ears fail or hear nothing, the slow ones have a go: a watch's microphone is small.
   async hear(audio) {
-    await this.reserve(cost.hear(audioSeconds(audio)));
-    const r = await this.within(AI_WAIT_MS, this.ai.run(EARS, {audio: base64(audio), language: 'en', vad_filter: true}));
+    const s = audioSeconds(audio), wav = audio[0] === 0x52;
+    await this.reserve(cost.hear(s), SHORT_LIMIT);
+    try {
+      const r = await this.within(EARS_WAIT_MS, this.ai.run(EARS, {language: 'en', smart_format: true, mip_opt_out: true,      // not for training
+        audio: {body: new Response(audio).body, contentType: wav ? 'audio/wav' : 'audio/ogg'}}));
+      const text = r.results.channels[0].alternatives[0].transcript.trim();
+      if (/[a-z0-9]/i.test(text)) return text;
+    } catch { /* the slow ones */ }
+    await this.reserve(cost.hearAgain(s), SHORT_LIMIT);
+    const r = await this.within(AI_WAIT_MS, this.ai.run(SPARE_EARS, {audio: base64(audio), language: 'en', vad_filter: true}));
     return String(r.text ?? '').trim();
   }
 
@@ -130,6 +147,33 @@ export class Voice {
   async startSpeech(say, plain) {
     try { await this.reserve(cost.speak(say)); } catch { return 0; }
     return this.keep(this.speak(say, plain));
+  }
+
+  // The few words to a command (lines.js), as startSpeech does it. They come again and again, so their sound is made once
+  // and then stored: it is there at once and costs nothing. Words with a number in digits, like the time, are not stored.
+  async startLine(say) {
+    const name = LINE + say, stays = !/\d/.test(say), had = stays && await this.db.get(name);
+    if (had) return this.keep(had);
+    try { await this.reserve(cost.speak(say), SHORT_LIMIT); } catch { return 0; }
+    const sound = this.speak(say);
+    if (stays) this.store(name, sound).catch(() => {});        // then it is made again next time
+    return this.keep(sound);
+  }
+  async store(name, sound) {
+    const s = await sound, n = await this.db.get('lines') ?? 0;
+    if (!s || n >= MAX_LINES || await this.db.get(name)) return;
+    await this.db.put('lines', n + 1);
+    await this.db.put(name, s);
+  }
+
+  // the last words are remembered like the rest of the talk, and can be said again; v: the number of their speech, or 0
+  answered(a, card, v) {
+    const said = this.said = {a, card, sound: v ? this.last.sound : null};
+    this.after(FORGET_MS, () => { if (this.said === said) this.said = null; });
+  }
+  again(h) {
+    const s = this.said;
+    return s && {h, a: s.a, ...(s.card && {c: s.card}), v: s.sound ? this.keep(s.sound) : 0};
   }
 
   // keeps a sound, or the promise of one, for the watch to fetch, and returns its number
@@ -167,11 +211,12 @@ export class Voice {
 
   // Counts a call before it is made, so a failed or half-counted one can never push the day over the free allowance.
   // Nothing else runs between the read and the write: a Durable Object holds other events back while storage works.
-  async reserve(neurons) {
+  async reserve(neurons, most = DAY_LIMIT) {
     const day = new Date(this.now()).toISOString().slice(0, 10);
     const spent = await this.db.get('spent');
     const used = (spent?.day === day ? spent.used : 0) + Math.ceil(neurons * 1.1);
-    if (used > DAY_LIMIT) throw new DailyLimit();
+    this.full = used > most;
+    if (this.full) throw new DailyLimit();
     await this.db.put('spent', {day, used});
   }
 

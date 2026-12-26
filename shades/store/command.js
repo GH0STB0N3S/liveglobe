@@ -1,7 +1,6 @@
-// What the watch can do by itself, found in the words of a question. The watch has ears of its own, but small ones: what
-// they could not place comes here as a question, and with better ears it may still turn out to be "set a timer".
-//   command('Set a timer for 5 minutes.') is 'timer 300'; a real question, for the assistant, is null.
-// The watch has the same rules (fenix8-face repo, shades/app/source/Words.mc), and carries the line out (Do.mc).
+// What the watch can do by itself, found in the words that were said to it.
+//   command('Set a timer for 5 minutes.') is 'timer 300'; a question, a joke or a hello, for the assistant, is null.
+// The watch carries the line out (fenix8-face repo, shades/app/source/Do.mc); lines.js has what Shades says to it.
 const list = s => new Set(s.split(' '));
 
 // the words that count, with other forms of the same word; words that say nothing are left out; any other word means that
@@ -9,13 +8,13 @@ const list = s => new Set(s.split(' '));
 const FORMS = `second=seconds,sec,secs minute=minutes,min,mins hour=hours,hr,hrs day=days timer=timers alarm=alarms time=times night=tonight resume=resumed
 lap=laps finish=finished run=running,runs jog=jogging walk=walking bike=cycling,bicycle,biking ride=riding hike=hiking
 swim=swimming workout=workouts row=rowing ski=skiing climb=climbing steps=step stress=stressed breathing=breath,breathe
-floors=floor calories=calorie rain=raining light=lights joke=jokes fact=facts number=numbers command=commands
+floors=floor calories=calorie rain=raining light=lights number=numbers command=commands
 count=counter,counting thanks=thank shades=shade quiet=quieter stars=star half am pm morning evening afternoon noon midnight
 today tomorrow date stopwatch countdown wake set start begin go stop pause continue cancel clear reset delete end save add
 again repeat gym strength yoga training exercise golf tennis football basketball heart rate pulse battery body energy recovery
 oxygen stairs distance activity weather temperature hot cold wind sun sunrise sunset moon altitude height elevation pressure
 compass north direction left home back location place spot position mark remember where flashlight torch on off red flash
-emergency coin flip dice roll random lucky yes no help how who name love sing song hello hey good goodbye bye volume louder
+emergency coin flip dice roll random lucky help how hello hey good goodbye bye volume louder
 mute silence up down close radar bible plus`;
 const WORD = new Map(FORMS.split(/\s+/).flatMap(f => { const [w, more] = f.split('='); return [w, ...(more ? more.split(',') : [])].map(x => [x, w]); }));
 const SAYS_NOTHING = list(`a air am an and another are at be blood burn but by can check could did do does doing don't far for from fun `
@@ -31,21 +30,21 @@ const SPORTS = list('run jog walk bike ride hike swim workout gym strength yoga 
 const OFF = list('stop cancel clear delete off end finish');
 const LIGHTS = list('light flashlight torch flash emergency');
 const PLACES = list('place spot position location');
+const POLITE = list('hey hello shades thanks');
 // one thing asked for by its own name
 const ONE = new Map(Object.entries({time: 'time', date: 'date day', battery: 'battery', heart: 'heart pulse', steps: 'steps', body: 'energy',
   stress: 'stress', calories: 'calories', distance: 'distance', floors: 'floors stairs', oxygen: 'oxygen', breath: 'breathing',
   recovery: 'recovery', activity: 'activity', weather: 'weather', temperature: 'temperature hot cold', rain: 'rain', wind: 'wind',
   sun: 'sunrise sunset sun', moon: 'moon', altitude: 'altitude height elevation', pressure: 'pressure', compass: 'compass north direction',
-  where: 'location position where', back: 'home back', light: 'light flashlight torch', sos: 'emergency', joke: 'joke', fact: 'fact',
-  coin: 'coin flip', dice: 'dice roll', help: 'help command', thanks: 'thanks', love: 'love', bye: 'bye goodbye close', louder: 'louder',
-  quieter: 'quiet mute silence', again: 'again repeat', yes: 'yes', no: 'no', radar: 'radar', stars: 'stars', bible: 'bible', count: 'count',
-  sing: 'sing song', number: 'number random lucky', stop: 'stop', start: 'start begin go', pause: 'pause', resume: 'resume continue',
-  cancel: 'cancel', reset: 'reset clear', lap: 'lap', finish: 'finish end save', delete: 'delete', hello: 'hello hey', who: 'name who'})
+  where: 'location position where', back: 'home back', light: 'light flashlight torch', sos: 'emergency', coin: 'coin flip', dice: 'dice roll',
+  help: 'help command', bye: 'bye goodbye close', louder: 'louder', quieter: 'quiet mute silence', again: 'again repeat', radar: 'radar',
+  stars: 'stars', bible: 'bible', count: 'count', number: 'number random lucky', stop: 'stop', start: 'start begin go', pause: 'pause',
+  resume: 'resume continue', cancel: 'cancel', reset: 'reset clear', lap: 'lap', finish: 'finish end save', delete: 'delete'})
   .flatMap(([what, words]) => words.split(' ').map(w => [w, what])));
 
 // the text as the words that count, numbers as numbers; null when there is a word in it the watch knows nothing of
 function words(text) {
-  const t = text.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\b([ap])\.? ?m\b\.?/g, ' $1m ')
+  const t = text.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/(\d)(?=[ap]\.? ?m\b)/g, '$1 ').replace(/\b([ap])\.? ?m\b\.?/g, ' $1m ')      // "07:30PM"
     .replace(/\b(\d{1,2})[:.](\d\d)\b/g, (_, h, m) => ` ${h} ${+m === 0 ? '' : +m < 10 ? '0 ' + +m : m} `)          // 7:05 is "seven oh five"
     .replace(/\b(\d{1,2})(\d\d)(?= *[ap]m )/g, (_, h, m) => `${h} ${+m === 0 ? '' : +m < 10 ? '0 ' + +m : m}`)       // "730 am"
     .replace(/\b(\d+)\.5\b/g, '$1 and a half').replace(/[-\u2013\u2014/]/g, ' ').replace(/(\d)(?=[a-z])/g, '$1 ');
@@ -87,31 +86,32 @@ function length(w) {
   }
   return any && total > 0 ? total : null;
 }
-// "seven thirty pm" is 7:30p: a for the morning, p for later, t for tomorrow, nothing when it was not said
+// "seven thirty pm" is 7:30p: a for the morning, p for later, nothing when it was not said; then t for tomorrow
 function moment(w) {
-  if ((w[0] === 'noon' || w[0] === 'midnight') && w.length === 1) return w[0];
+  const k = w.findIndex(x => typeof x === 'number' || x === 'noon' || x === 'midnight');
+  if (k > 0) w = [...w.slice(k), ...w.slice(0, k)];                                                 // "tomorrow morning at seven"
+  if (w[0] === 'noon' || w[0] === 'midnight') w = [12, w[0] === 'noon' ? 'pm' : 'am', ...w.slice(1)];
   const h = w[0];
   if (!(h >= 1 && h <= 12)) return null;
-  let i = 1, m = 0, part = '';
+  let i = 1, m = 0, part = '', day = '';
   if (w[1] === 0 && w[2] >= 1 && w[2] <= 9) { m = w[2]; i = 3; }
   else if (typeof w[1] === 'number') {
     [m, i] = number(w, 1);
     if (m < 10 || m > 59) return null;
   }
   for (; i < w.length; i++) {
-    if (w[i] === 'tomorrow') part ||= 't';
+    if (w[i] === 'tomorrow') day = 't';
     else if (['am', 'morning'].includes(w[i])) part = 'a';
     else if (['pm', 'evening', 'afternoon', 'night'].includes(w[i])) part = 'p';
     else if (w[i] !== 'today') return null;
   }
-  return `${h}:${String(m).padStart(2, '0')}${part}`;
+  return `${h}:${String(m).padStart(2, '0')}${part}${day}`;
 }
 
 export function command(text) {
   let w = typeof text === 'string' ? words(text) : null;
   if (!w) return null;
-  if (w.length > 1) w = w.filter(x => x !== 'shades');
-  if (w.length > 1 && (w[0] === 'hey' || w[0] === 'hello')) w = w.slice(1);
+  if (w.some(x => !POLITE.has(x))) w = w.filter(x => !POLITE.has(x));
   const n = w.length, got = (...x) => x.some(y => w.includes(y)), some = set => w.some(x => set.has(x)), only = (...x) => w.every(y => x.includes(y));
   const without = (...x) => w.filter(y => !x.includes(y));
   if (!n) return null;
@@ -147,8 +147,7 @@ export function command(text) {
     if (OFF.has(r[0]) || r[0] === 'save') return r[0] === 'delete' ? 'delete' : 'finish';
     return r[0] === 'pause' ? 'pause' : r[0] === 'resume' || r[0] === 'continue' ? 'resume' : null;
   }
-  if (n > 1 && got('yes') && only('yes', 'no')) return got('no') ? 'magic' : 'yes';
-  if (got('good')) return n !== 2 ? null : got('night') ? 'bye' : got('morning', 'evening', 'afternoon') ? 'hello' : null;
+  if (got('good')) return n === 2 && got('night') ? 'bye' : null;
   if (some(LIGHTS)) return !only(...LIGHTS, 'on', 'off', 'red') ? null : got('off') ? 'dark' : got('flash', 'emergency') ? 'sos' : got('red') ? 'red' : 'light';
   if (got('body')) return only('body', 'battery', 'how') ? 'body' : null;
   if (got('recovery')) return only('recovery', 'time', 'how') ? 'recovery' : null;
@@ -157,15 +156,11 @@ export function command(text) {
   if (got('volume') || only('up') || only('down')) return got('up') && only('volume', 'up') ? 'louder' : got('down') && only('volume', 'down') ? 'quieter' : null;
   if (got('plus')) return w.includes(1) && only('plus', 1) ? 'count' : null;
   if (got('count') && w.includes(1) && only('count', 1)) return 'count';
-  if (only('song') || (got('how') && got('moon') && only('how', 'moon'))) return null;                  // "what song is this", "how far is the moon"
-  if (only('how')) return 'how';
+  if (got('how') && got('moon') && only('how', 'moon')) return null;                                      // "how far is the moon"
   if (got('how') && got('go') && only('how', 'go', 'today')) return 'distance';
   if (only('help')) return n > 1 ? 'sos' : 'help';
-  if (only('shades')) return 'hello';
   if (only('today')) return 'date';
-  if (got('no') && got('thanks') && only('no', 'thanks')) return 'no';
   if (got('back') && got('spot') && only('back', 'spot')) return 'back';
-  if (got('random') && got('fact') && only('random', 'fact')) return 'fact';
   // one thing asked about, with nothing in the way but the words that go with it
   const r = n > 1 ? without('how', 'today', 'rate', 1, 'left', 'night') : w, what = new Set(r.map(x => ONE.get(x)));
   return what.size === 1 && !what.has(undefined) ? [...what][0] : null;

@@ -4,9 +4,10 @@ import {readFileSync} from 'node:fs';
 import {ShadesStore, sha256, KEYS, KEEP_S} from './store/worker.js';
 import {clean, cleanCard} from './store/text.js';
 import {FORGET_MS, audioSeconds, unsqueeze} from './store/recording.js';
-import {PIECE, VOICE_WAIT_MS, AI_WAIT_MS, DAY_LIMIT, cost, readAnswer, speakable} from './store/voice.js';
+import {PIECE, VOICE_WAIT_MS, AI_WAIT_MS, EARS_WAIT_MS, DAY_LIMIT, SHORT_LIMIT, cost, readAnswer, speakable} from './store/voice.js';
 import {GAP_MS, NEAR_MS, RING_MS, NOBODY_MS, LEFT_MS, LATE_MS, HEAR_MS} from './store/call.js';
 import {command} from './store/command.js';
+import {says} from './store/lines.js';
 import {speech, wav, LONGEST_S} from './store/sound.js';
 import {style} from './store/style.js';
 import door from './site/public/_worker.js';
@@ -165,17 +166,20 @@ function ogg(size = 4000, seconds = 3) {
   new DataView(b.buffer).setBigUint64(size - 94, BigInt(seconds * 48000), true);
   return b;
 }
-// A stand-in for the AI: each part is a value, or a function of the input that gives one or throws.
+// A stand-in for the AI: each part is a value, or a function of the input that gives one or throws. The slow ears, asked
+// when the quick ones fail or hear nothing, do as those do unless a test says otherwise.
 function fakeAI(parts = {}) {
   const p = {ears: {text: ' What is the tallest mountain? '}, brain: {response: EVEREST}, spare: {response: 'Everest.'}, mouth: () => bytes(100), ...parts};
   const calls = [];
-  const names = {'@cf/openai/whisper-large-v3-turbo': 'ears', '@cf/meta/llama-3.3-70b-instruct-fp8-fast': 'brain',
+  const names = {'@cf/deepgram/nova-3': 'ears', '@cf/openai/whisper-large-v3-turbo': 'slow', '@cf/meta/llama-3.3-70b-instruct-fp8-fast': 'brain',
     '@cf/meta/llama-3.1-8b-instruct-fp8': 'spare', '@cf/deepgram/aura-1': 'mouth'};
-  return {p, calls, of: n => calls.filter(c => c.n === n).map(c => c.input), run: async (model, input) => {
+  const of = n => calls.filter(c => c.n === n).map(c => c.input);
+  return {p, calls, of, heard: async i => new Uint8Array(await new Response(of('ears')[i].audio.body).arrayBuffer()), run: async (model, input) => {
     const n = names[model];
     assert.ok(n, model);
     calls.push({n, input});
-    return typeof p[n] === 'function' ? p[n](input) : p[n];
+    const part = p[n] ?? p.ears, out = await (typeof part === 'function' ? part(input) : part);
+    return n === 'ears' ? {results: {channels: [{alternatives: [{transcript: out.text}]}]}} : out;
   }};
 }
 function voice(parts) {
@@ -205,7 +209,8 @@ test('voice: a question gets a text answer, a card and speech', async () => {
   assert.deepEqual(a, {h: 'WHAT IS THE TALLEST MOUNTAIN?', a: 'MOUNT EVEREST. TWENTY NINE THOUSAND AND THIRTY TWO FEET, NO ELEVATOR.',
     c: {t: 'MOUNT EVEREST', b: '29,032', l: 'FEET', r: []}, v: 1});
   const [ears] = t.ai.of('ears'), [brain] = t.ai.of('brain'), [mouth] = t.ai.of('mouth');
-  assert.deepEqual(ears, {audio: Buffer.from(ogg()).toString('base64'), language: 'en', vad_filter: true});
+  assert.deepEqual({...ears, audio: ears.audio.contentType}, {audio: 'audio/ogg', language: 'en', smart_format: true, mip_opt_out: true}, 'and never for training');
+  assert.deepEqual(await t.ai.heard(0), ogg());
   assert.match(brain.messages[0].content, /You are Shades/);
   assert.match(brain.messages[0].content, /Fri 2026-12-25 14:05/);
   assert.match(brain.messages[0].content, /Use feet/);
@@ -282,13 +287,13 @@ test('voice: the answer does not wait for the speech, the pieces do', async () =
   const slow = hold(), t = voice({mouth: () => slow.p}), {v} = await t.answer();
   assert.equal(t.ai.of('mouth').length, 1, 'already being made');
   const first = t.piece(v, 0);
-  await until(() => t.timers.size === 3);    // two for forgetting, one for this wait
+  await until(() => t.timers.size === 4);    // three for forgetting, one for this wait
   await t.pass(VOICE_WAIT_MS - 1);
   slow.go(bytes(10));
   assert.equal((await first).status, 200);
 
   const never = voice({mouth: () => new Promise(() => {})}), w = (await never.answer()).v, waiting = never.piece(w, 0);
-  await until(() => never.timers.size === 3);
+  await until(() => never.timers.size === 4);
   await never.pass(VOICE_WAIT_MS);
   assert.equal((await waiting).status, 504);
 });
@@ -306,8 +311,21 @@ test('voice: nothing heard', async () => {
   for (const text of ['', '  ', ' . ', '♪♪', undefined]) {
     const t = voice({ears: {text}});
     assert.deepEqual(await t.answer(), {h: '', a: '', v: 0, x: "DIDN'T HEAR YOU"});
-    assert.deepEqual(t.ai.calls.map(c => c.n), ['ears']);
+    assert.deepEqual(t.ai.calls.map(c => c.n), ['ears', 'slow'], 'after a second opinion');
   }
+});
+test('voice: the slow ears help out when the quick ones fail, hear nothing or take too long', async () => {
+  for (const ears of [boom, {text: ''}, {}, () => new Promise(() => {})]) {
+    const t = voice({ears, slow: {text: ' How far is the moon? '}}), a = t.answer();
+    await until(() => t.ai.calls.length && (t.ai.of('slow').length || t.timers.size));
+    if (!t.ai.of('slow').length) await t.pass(EARS_WAIT_MS);
+    assert.equal((await a).h, 'HOW FAR IS THE MOON?');
+    assert.deepEqual(t.ai.of('slow'), [{audio: Buffer.from(ogg()).toString('base64'), language: 'en', vad_filter: true}]);
+  }
+  const t = voice(), wav = ogg();
+  wav.set([0x52, 0x49, 0x46, 0x46]);
+  await t.answer(wav);
+  assert.equal(t.ai.of('ears')[0].audio.contentType, 'audio/wav');
 });
 test('voice: when a model fails', async () => {
   const deaf = voice({ears: boom});
@@ -397,19 +415,19 @@ test('voice: the daily limit is counted before each call and starts again the ne
   const note = r => () => { at.push(t.spent()); return r; };
   const t = voice({ears: note({text: 'hello'}), brain: note({response: {say: 'Hello.', card: null}}), mouth: note(bytes(5))});
   await t.answer(ogg(4000, 60));
-  assert.equal(at[0], Math.ceil(47 * 1.1));
+  assert.equal(at[0], Math.ceil(473 * 1.1));
   assert.equal(at[2] - at[1], Math.ceil(1364 * 6 / 1000 * 1.1));
   assert.ok(at[1] - at[0] > 220 * 0.2048 * 1.1 && at[1] - at[0] < 90, 'thinking: ' + (at[1] - at[0]));
   const day = t.m.get('spent').day, used = n => t.m.set('spent', {day, used: n});
 
   const calls = t.ai.calls.length;
-  used(DAY_LIMIT);
+  used(SHORT_LIMIT);
   assert.deepEqual(await t.answer(), limit);
   assert.equal(t.ai.calls.length, calls, 'the AI is not asked');
   used(DAY_LIMIT - 20);
   assert.deepEqual(await t.answer(), limit, 'room to listen, not to think');
   assert.equal(t.ai.calls.length, calls + 1);
-  used(DAY_LIMIT - 13 - (at[1] - at[0]) - 5);
+  used(DAY_LIMIT - 27 - (at[1] - at[0]) - 5);
   await t.pass(FORGET_MS);
   assert.deepEqual(await t.answer(), {h: 'HELLO', a: 'HELLO.', v: 0}, 'no room to speak: the text stands');
   assert.ok(t.spent() <= DAY_LIMIT);
@@ -432,7 +450,7 @@ test('voice: the length of a recording is read from it, and guessed long when it
   wav.set([0x52, 0x49, 0x46, 0x46]);
   new DataView(wav.buffer).setUint32(28, 16000, true);
   assert.equal(Math.round(audioSeconds(wav)), 2);
-  assert.equal(cost.hear(1), 47 / 4);
+  assert.deepEqual([cost.hear(1), cost.hear(6), cost.hearAgain(1)], [473 / 20, 47.3, 47 / 4]);
 });
 test('voice: nothing about the talk is stored or logged', async () => {
   const real = {}, lines = [];
@@ -458,7 +476,7 @@ test('a recording can come in parts, because the phone link may refuse a long on
   assert.equal((await part(3000, 4000, 8)).status, 409, 'of another recording');
   assert.equal(n(), 0);
   assert.equal((await (await part(3000, 4000)).json()).h, 'WHAT IS THE TALLEST MOUNTAIN?');
-  assert.deepEqual(t.ai.of('ears')[0].audio, Buffer.from(whole).toString('base64'));
+  assert.deepEqual(await t.ai.heard(0), Uint8Array.from(whole));
   assert.equal((await part(3000, 4000)).status, 409, 'it is gone once it was used');
   for (const q of ['id=1', 'id=1&at=0', 'id=1&at=0&all=3999', 'id=1&at=0&all=999999', 'id=x&at=0&all=4000', 'id=1&at=-1&all=4000']) {
     assert.equal((await t.question(whole, '?' + q)).status, 400, q);
@@ -497,7 +515,7 @@ test("a recording in the watch's own small form comes out as the same sound", as
   assert.ok(10 * Math.log10(sound / wrong) > 14, `${(10 * Math.log10(sound / wrong)).toFixed(1)} dB over its noise`);
   const t = voice();
   assert.equal((await (await t.question(small)).json()).h, 'WHAT IS THE TALLEST MOUNTAIN?');
-  assert.deepEqual(t.ai.of('ears')[0].audio, Buffer.from(back).toString('base64'));
+  assert.deepEqual(await t.ai.heard(0), Uint8Array.from(back));
 });
 
 // ---- the sound codec, the real one ----
@@ -824,9 +842,10 @@ test('call: silence does not wake the assistant, and a recording the server cann
   await settle();
   assert.deepEqual(await deaf.r(q), {q, a: '', h: '', v: 0, x: 'NO ANSWER', away: 1});
 });
-test('call: what the watch can do itself goes straight back to it', async () => {
-  const t = radio({ears: {text: 'Set a 5-minute timer.'}}), {rung} = await t.wait();
-  assert.deepEqual(await t.call(), {h: 'SET A 5-MINUTE TIMER.', do: 'timer 300'});
+test('call: a command goes straight back to the watch, with a few words to it', async () => {
+  const t = radio({ears: {text: 'Set a 5-minute timer.'}}), {rung} = await t.wait(), {v, ...a} = await t.call();
+  assert.deepEqual(a, {h: 'SET A 5-MINUTE TIMER.', do: 'timer 300', a: 'FIVE MINUTES. GO.'});
+  assert.deepEqual([(await t.piece(v, 0)).status, t.ai.of('mouth').map(m => m.text)], [200, ['Five minutes. Go.']]);
   assert.equal(await t.question(), 404, 'nobody was woken for it');
   assert.equal(t.lines.filter(ws => ws.readyState === 1).length, 1, 'and the script still waits');
   t.lines.forEach(ws => ws.close());
@@ -834,7 +853,9 @@ test('call: what the watch can do itself goes straight back to it', async () => 
   assert.equal(t.ai.of('brain').length, 0);
 
   const nobody = radio({ears: {text: "What's my heart rate?"}});
-  assert.deepEqual(await nobody.call(), {h: "WHAT'S MY HEART RATE?", do: 'heart'}, 'also when nobody is at the bell');
+  assert.deepEqual(await nobody.call(), {h: "WHAT'S MY HEART RATE?", do: 'heart', a: 'YOUR HEART RATE.', v: 1}, 'also when nobody is at the bell');
+  nobody.ai.p.ears = {text: 'Open the radar.'};
+  assert.deepEqual(await nobody.call(), {h: 'OPEN THE RADAR.', do: 'radar'}, 'nothing to say when another app opens');
 });
 test('call: a command found out late still goes back to the watch', async () => {
   const slow = hold(), t = radio({ears: () => slow.p}), {rung} = await t.wait(), called = t.call();
@@ -844,28 +865,119 @@ test('call: a command found out late still goes back to the watch', async () => 
   await rung;
   assert.deepEqual(await t.r(q), {q});
   slow.go({text: 'Start a run.'});
-  await settle();
-  assert.deepEqual(await t.r(q), {q, h: 'START A RUN.', do: 'sport run'});
+  await until(() => t.s.call.open.answer);
+  const {v, ...a} = await t.r(q);
+  assert.deepEqual(a, {q, h: 'START A RUN.', do: 'sport run', a: 'RECORDING. GO.'});
+  assert.equal((await t.piece(v, 0)).status, 200);
   assert.equal(await t.question(), 404);
+});
+test('call: the words to a command are spoken once and then kept, but not the time of day', async () => {
+  const t = radio({ears: {text: 'Stop.'}}), first = await t.call(), second = await t.call();
+  assert.ok(second.v > first.v);
+  assert.deepEqual([...await (await t.piece(second.v, 0)).bytes()], [...bytes(100)]);
+  assert.equal(t.ai.of('mouth').length, 1);
+  assert.deepEqual([...t.m.keys()].sort(), ['line1 Okay.', 'lines', 'spent']);
+  t.ai.p.ears = {text: 'What time is it?'};
+  assert.equal((await t.call()).a, "IT'S 2:05 PM.");
+  await t.call();
+  assert.equal(t.ai.of('mouth').length, 3);
+  assert.equal(t.m.get('lines'), 1);
+  t.ai.p.ears = {text: 'Lap.'};
+  t.ai.p.mouth = boom;
+  const mute = await t.call();
+  assert.equal((await t.piece(mute.v, 0)).status, 502);
+  assert.equal(t.m.has('line1 Lap.'), false, 'a failure is not kept');
+  t.m.set('lines', 200);
+  t.ai.p.mouth = () => bytes(100);
+  await t.piece((await t.call()).v, 0);
+  assert.equal(t.m.has('line1 Lap.'), false, 'nor more than 200');
+});
+test('call: commands go on when the long answers have used up the day', async () => {
+  const t = radio({ears: {text: 'Set a timer for 5 minutes.'}}), day = new Date(t.clock.t).toISOString().slice(0, 10), used = n => t.m.set('spent', {day, used: n});
+  used(DAY_LIMIT);
+  assert.ok((await t.call()).v > 0);
+  used(SHORT_LIMIT - 30);
+  t.ai.p.ears = {text: 'Lap.'};
+  assert.deepEqual(await t.call(), {h: 'LAP.', do: 'lap', a: 'LAP.', v: 0}, 'then without a voice');
+  t.s.call.seenAt = t.clock.t;
+  used(SHORT_LIMIT);
+  assert.ok((await t.call()).q > 0, 'and at last the assistant has to listen for itself');
+  t.s.call.seenAt = -Infinity;
+  t.s.voice.full = false;
+  const last = t.call();
+  await until(() => t.s.voice.full);
+  await t.pass(GAP_MS);
+  assert.deepEqual(await last, {h: '', a: '', v: 0, x: 'DAILY LIMIT', away: 1}, 'and without it the watch says why');
+});
+test('call: the last words can be said again', async () => {
+  const t = radio();
+  t.s.call.seenAt = t.clock.t;
+  const {q} = await t.call();
+  await t.reply({n: q, text: 'Everest.', audio: 'AAAA', card: EVEREST.card});
+  t.ai.p.ears = {text: 'Say that again.'};
+  const {v, ...a} = await t.call();
+  assert.deepEqual(a, {h: 'SAY THAT AGAIN.', a: 'EVEREST.', c: {t: 'MOUNT EVEREST', b: '29,032', l: 'FEET', r: []}});
+  assert.deepEqual([...await (await t.piece(v, 0)).bytes()], [0, 0, 0], 'the same sound, not a new one');
+  t.ai.p.ears = {text: 'Flip a coin.'};
+  const coin = await t.call();
+  t.ai.p.ears = {text: 'Say that again.'};
+  assert.equal((await t.call()).a, coin.a, 'the words to a command too');
+  await t.pass(FORGET_MS);
+  t.s.call.seenAt = t.clock.t;
+  assert.ok((await t.call()).q > 0, 'after 5 minutes it is a question like any other');
+});
+test('call: the server draws, so that Shades can say what came out', async () => {
+  const t = radio(), seen = new Set();
+  for (const [text, line] of [['Flip a coin.', /^coin (heads|tails)$/], ['Roll the dice.', /^dice [1-6]$/], ['Pick a random number.', /^number ([1-9]\d?|100)$/]]) {
+    t.ai.p.ears = {text};
+    for (let i = 0; i < 40; i++) { const a = await t.call(); assert.match(a.do, line); seen.add(a.do); if (a.do === 'coin heads') assert.equal(a.a, 'HEADS.'); }
+  }
+  assert.ok(seen.size > 20);
 });
 test('command: what people say, as the watch understands it', () => {
   const is = {
     'Set a timer for 5 minutes.': 'timer 300', 'Set a 45-minute timer!': 'timer 2700', 'Timer for an hour and a half': 'timer 5400', '5 min timer': 'timer 300',
     'Timer, 1 hour and 15 minutes.': 'timer 4500', 'two and a half minutes': 'timer 150', 'Timer for 1.5 hours.': 'timer 5400', 'Add 2 minutes.': 'add 120',
+    'Forty minute timer.': 'timer 2400', 'Hey Shades, set a timer for ten minutes, thank you.': 'timer 600',
     'Pause the timer.': 'timer pause', 'How much time is left?': 'timer', 'Cancel the timer': 'timer stop', 'Stop the stopwatch.': 'stopwatch stop',
-    'Wake me up at 7:30 a.m.': 'alarm 7:30a', 'Set an alarm for 6:05 AM tomorrow.': 'alarm 6:05a', 'Alarm 730 pm': 'alarm 7:30p', 'Set the alarm for 7.': 'alarm 7:00',
-    'Wake me at 6 in the morning.': 'alarm 6:00a', 'Alarm at noon': 'alarm noon', 'Alarm at 12:00': 'alarm 12:00', 'Alarm off.': 'alarm stop',
-    'Start a run': 'sport run', "Let's go running.": 'sport run', 'End workout.': 'finish', 'Stop.': 'stop', 'Lap!': 'lap',
+    'Wake me up at 7:30 a.m.': 'alarm 7:30a', 'Set an alarm for 6:05 AM tomorrow.': 'alarm 6:05at', 'Alarm 730 pm': 'alarm 7:30p', 'Set the alarm for 7.': 'alarm 7:00',
+    'Set an alarm for 07:30PM.': 'alarm 7:30p', 'Set an alarm for 06:05AM.': 'alarm 6:05a', 'Alarm at 12:00p.m.': 'alarm 12:00p', 'Set an alarm for 7 30 PM.': 'alarm 7:30p',
+    'Alarm for 7 PM tomorrow.': 'alarm 7:00pt', 'Wake me tomorrow at 7.': 'alarm 7:00t', 'Wake me up tomorrow morning at 7.': 'alarm 7:00at', 'Alarm tonight at 9:15.': 'alarm 9:15p',
+    'Alarm tomorrow at noon.': 'alarm 12:00pt',
+    'Wake me at 6 in the morning.': 'alarm 6:00a', 'Alarm at noon': 'alarm 12:00p', 'Set an alarm for midnight.': 'alarm 12:00a', 'Alarm at 12:00': 'alarm 12:00', 'Alarm off.': 'alarm stop',
+    'Start a run': 'sport run', "Let's go running.": 'sport run', 'End workout.': 'finish', 'Stop.': 'stop', 'Lap!': 'lap', 'Hey Shades, stop.': 'stop',
     "What's my heart rate?": 'heart', 'How many steps did I take today?': 'steps', 'What\u2019s the weather like tomorrow?': 'tomorrow', 'Will it rain today?': 'rain',
     'Turn on the flashlight.': 'light', 'Turn off the light.': 'dark', 'Take me back to my spot.': 'back', 'Mark this place.': 'mark',
-    'Hey Shades, tell me a joke.': 'joke', 'Flip a coin.': 'coin', 'Plus one.': 'count', 'Yes or no?': 'magic', 'Thank you, Shades.': 'thanks', 'Good night.': 'bye', 'Open the radar.': 'radar',
+    'Flip a coin.': 'coin', 'Plus one.': 'count', 'Good night.': 'bye', 'Goodbye, Shades.': 'bye', 'Open the radar.': 'radar', 'Say that again.': 'again',
   };
   for (const [text, line] of Object.entries(is)) assert.equal(command(text), line, text);
 });
-test('command: a question for the assistant is left alone', () => {
+test('command: a question for the assistant is left alone, and so is a chat', () => {
   for (const text of ['What is the tallest mountain in the world?', 'What time is it in Tokyo?', 'How far is the Moon?', 'What song is this?', 'How hot is the sun?', 'Tell me about the timer in the kitchen.',
     'Set a timer for 5', 'Set a timer for 5 minutes and one for 10 minutes.', 'Alarm at 25:00', 'Alarm at 7:75', 'How many steps are in a mile?', 'Is it going to rain in Paris?',
-    'Who is the president?', 'What is the heart rate of a mouse?', 'Remember to buy milk', '...', '', '42', null, undefined]) assert.equal(command(text), null, String(text));
+    'Who is the president?', 'What is the heart rate of a mouse?', 'Remember to buy milk', '...', '', '42', null, undefined,
+    'Hey Shades, tell me a joke.', 'Hey Shades.', 'Hello!', 'How are you?', 'Good morning.', 'Thank you, Shades.', 'Who are you?', 'Yes or no?', 'No.', 'Sing me a song.', 'Do you love me?',
+    'Tell me a random fact.']) assert.equal(command(text), null, String(text));
+});
+test('lines: what Shades says to each command', () => {
+  const when = {t: '14:05', d: '2026-12-26', us: true}, is = {
+    'timer 300': 'Five minutes. Go.', 'timer 90': 'One minute and thirty seconds. Go.', 'timer 3661': 'One hour, one minute, one second. Go.', 'timer 1260': 'Twenty-one minutes. Go.',
+    'add 60': 'One minute more.', 'timer pause': 'Paused.', 'coin tails': 'Tails.', 'dice 6': 'Six.', 'number 42': 'Forty-two.', 'number 100': 'A hundred.', 'number 80': 'Eighty.',
+    time: "It's 2:05 PM.", date: "It's Saturday, December 26th.", 'sport bike ride': 'Recording. Go.', 'alarm stop': "Alarm's off.",
+    'alarm 2:05p': 'Alarm, 2:05 PM tomorrow.', 'alarm 2:06p': 'Alarm, 2:06 PM.', 'alarm 2:06': 'Alarm, 2:06 PM.', 'alarm 2:05': 'Alarm, 2:05 AM tomorrow.', 'alarm 7:30a': 'Alarm, 7:30 AM tomorrow.',
+    'alarm 7:00pt': 'Alarm, 7:00 PM tomorrow.', 'alarm 7:00t': 'Alarm, 7:00 AM tomorrow.', 'alarm 12:00p': 'Alarm, 12:00 PM tomorrow.', 'alarm 12:00a': 'Alarm, 12:00 AM tomorrow.', radar: null, stars: null, bible: null,
+  };
+  for (const [line, words] of Object.entries(is)) assert.equal(says(line, when), words, line);
+  for (const [t, words] of [['00:05', "It's 12:05 AM."], ['12:00', "It's 12:00 PM."]]) assert.equal(says('time', {t, us: true}), words);
+  assert.deepEqual(['time', 'alarm 7:30p'].map(x => says(x, {t: '09:05', us: false})), ["It's 9:05.", 'Alarm, 19:30.']);
+  assert.deepEqual(['time', 'date', 'alarm 7:30p'].map(x => says(x, {t: null, d: null})), ["Here's the time.", "Here's the date.", 'Alarm set.']);
+  for (const [d, day] of [['2026-01-01', 'Thursday, January 1st'], ['2026-02-02', 'Monday, February 2nd'], ['2026-03-03', 'Tuesday, March 3rd'], ['2026-06-11', 'Thursday, June 11th'], ['2026-07-31', 'Friday, July 31st']]) {
+    assert.equal(says('date', {d}), `It's ${day}.`);
+  }
+  // every line the command reader can give has words, except those that open another app
+  for (const line of ['timer', 'timer stop', 'timer pause', 'timer resume', 'timer reset', 'alarm', 'alarm stop', 'stopwatch', 'stopwatch stop', 'stopwatch reset', 'mark', 'delete', 'finish', 'pause', 'resume', 'bye', 'dark',
+    'sos', 'red', 'light', 'body', 'recovery', 'sun', 'tomorrow', 'louder', 'quieter', 'count', 'distance', 'help', 'date', 'back', 'time', 'battery', 'heart', 'steps', 'stress', 'calories', 'floors', 'oxygen', 'breath',
+    'activity', 'weather', 'temperature', 'rain', 'wind', 'moon', 'altitude', 'pressure', 'compass', 'where', 'stop', 'start', 'cancel', 'reset', 'lap']) assert.match(says(line, {}) ?? '', /^[A-Z][a-zA-Z' ]+\.( Go\.)?$/, line);
 });
 test('call: only the right code opens the bell, and a wrong one reaches nothing', async () => {
   const t = radio();

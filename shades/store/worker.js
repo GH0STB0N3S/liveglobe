@@ -64,11 +64,11 @@ export class ShadesStore {
   }
 
   async ask(request, q) {
-    const when = timeLine(q);
-    if (when === null) return json({error: 't, d and w must look like 14:05, 2026-12-25 and Fri; u can only be us'}, 400);
+    const line = timeLine(q);
+    if (line === null) return json({error: 't, d and w must look like 14:05, 2026-12-25 and Fri; u can only be us'}, 400);
     const audio = await this.inbox.read(request, q);
     if (audio instanceof Response) return audio;           // not all of it yet, or refused
-    return q.get('to') === 'shades' ? this.call.ask(audio, when) : this.voice.ask(audio, when);
+    return q.get('to') === 'shades' ? this.call.ask(audio, {line, t: q.get('t'), d: q.get('d'), us: q.has('u')}) : this.voice.ask(audio, line);
   }
 
   async answer(request) {
