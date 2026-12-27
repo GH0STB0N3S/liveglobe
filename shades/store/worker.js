@@ -12,6 +12,7 @@ import {filterPhoto} from './filter.js';
 import {json, clean, cleanCard} from './text.js';
 import {Inbox, timeLine} from './recording.js';
 import {Voice} from './voice.js';
+import {fromSound} from './notes.js';
 import {Call} from './call.js';
 import {Shelf} from './sandbox.js';
 
@@ -92,6 +93,7 @@ export class ShadesStore {
     const audio = await this.inbox.read(request, q);
     if (audio instanceof Response) return audio;           // not all of it yet, or refused
     this.voice.mute = q.get('mute') === '1';               // this watch shows its answers and never says them
+    if (q.get('to') === 'note') return json(await fromSound(this.voice, audio, stamp));      // the assistant never hears of it
     return q.get('to') === 'shades' ? this.call.ask(audio, stamp) : this.voice.ask(audio, stamp.line);
   }
 

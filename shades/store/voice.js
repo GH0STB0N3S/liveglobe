@@ -106,11 +106,11 @@ export class Voice {
   }
 
   // What was said. When the quick ears fail or hear nothing, the slow ones have a go: a watch's microphone is small.
-  async hear(audio) {
+  async hear(audio, wait = EARS_WAIT_MS) {
     const s = audioSeconds(audio), wav = audio[0] === 0x52;
     await this.reserve(cost.hear(s), SHORT_LIMIT);
     try {
-      const r = await this.within(EARS_WAIT_MS, this.ai.run(EARS, {language: 'en', smart_format: true, mip_opt_out: true,      // not for training
+      const r = await this.within(wait, this.ai.run(EARS, {language: 'en', smart_format: true, mip_opt_out: true,      // not for training
         audio: {body: new Response(audio).body, contentType: wav ? 'audio/wav' : 'audio/ogg'}}));
       const text = r.results.channels[0].alternatives[0].transcript.trim();
       if (/[a-z0-9]/i.test(text)) return text;

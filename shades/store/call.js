@@ -18,6 +18,7 @@ import {speakable} from './voice.js';
 import {command} from './command.js';
 import {says} from './lines.js';
 import {opens} from './sandbox.js';
+import {noted, mine, fromWords} from './notes.js';
 
 export const GAP_MS = 2500;        // the script asks again and again; this is more than the gap between two asks
 export const NEAR_MS = 90000;      // and it may stay away from the bell while the assistant works on the last question
@@ -51,7 +52,7 @@ export class Call {
     if (now) return json(now);
     if (!await there) return json(await this.standIn(await hearing, when));
     const open = this.ring({audio, heard, hearing, owed: heard === undefined, when});
-    if (heard === undefined) hearing.then(async h => { open.heard = h; const r = await this.atOnce(h, when); open.answer ??= r; });
+    if (heard === undefined) hearing.then(async h => { open.heard = h; open.own = noted(h) !== null; const r = await this.atOnce(h, when); open.answer ??= r; });
     return json({h: clean(heard, 80), a: '', v: 0, q: open.n});
   }
   // words from a sandbox, after a press in it. Nobody stands in for the assistant here: only it knows what they mean
@@ -78,6 +79,10 @@ export class Call {
   // draw is made here, so that Shades can say what came out.
   async atOnce(heard, when) {
     if (silent(heard)) return {h: '', a: '', v: 0, x: "DIDN'T HEAR YOU"};
+    if (mine(heard)) return {h: clean(heard, 80), do: 'notes'};
+    const note = noted(heard);
+    if (note === '') return {h: clean(heard, 80), do: 'jot'};      // the watch listens again, for the note itself
+    if (note) return fromWords(this.voice, note, when);
     const what = opens(heard, await this.shelf.names()) ?? command(heard), h = clean(heard, 80);
     if (what === 'again') return this.voice.again(h);
     if (!what) return null;
@@ -138,10 +143,12 @@ export class Call {
   // ---- the assistant ----
   async question(q) {
     this.seen();
-    const o = this.open, waiting = () => this.open === o && o && !o.late && !o.answer;
+    const o = this.open, waiting = () => this.open === o && o && !o.late && !o.answer && !o.own;      // own: a note, which is nobody else's business
     if (!waiting()) return json({error: 'no question is waiting'}, 404);
     o.taken = true;
     if (q.has('audio')) {
+      await this.soon(HEAR_MS, o.hearing);
+      if (!waiting()) return json({error: 'no question is waiting'}, 404);
       if (!o.audio) return json({error: 'there is no recording: a sandbox sent these words'}, 404);
       return new Response(o.audio, {headers: {'Content-Type': o.audio[0] === 0x52 ? 'audio/wav' : 'audio/ogg', 'Cache-Control': 'no-store'}});
     }

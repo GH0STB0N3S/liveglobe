@@ -6,6 +6,7 @@ import {clean, cleanCard} from './store/text.js';
 import {FORGET_MS, audioSeconds, unsqueeze} from './store/recording.js';
 import {PIECE, VOICE_WAIT_MS, AI_WAIT_MS, EARS_WAIT_MS, DAY_LIMIT, SHORT_LIMIT, cost, readAnswer, speakable} from './store/voice.js';
 import {GAP_MS, NEAR_MS, RING_MS, NOBODY_MS, LEFT_MS, LATE_MS, HEAR_MS} from './store/call.js';
+import {noted, mine} from './store/notes.js';
 import {command} from './store/command.js';
 import {says} from './store/lines.js';
 import {speech, wav, LONGEST_S} from './store/sound.js';
@@ -1244,4 +1245,61 @@ test('a sandbox with many pictures: its texts come in parts for a watch that ask
   }
   assert.deepEqual(k, old.k);
   assert.ok(parts > 1, 'it was big enough to need parts');
+});
+
+test('notes: which words are one', () => {
+  for (const [said, is] of [['Note, buy milk.', 'buy milk.'], ['Hey Ghost, take a note: call the bank', 'call the bank'], ['make me a quick note that the gate code changed', 'the gate code changed'],
+    ['Take a note.', ''], ['note to self buy milk', 'buy milk'], ['Notebooks are on sale', null], ['what note is this song in', null], ["Note's over", null], ['set a timer', null]]) assert.equal(noted(said), is, said);
+  for (const x of ['my notes', 'Show me my notes.', 'Open notes']) assert.ok(mine(x), x);
+  assert.ok(!mine('what do my notes say about milk'));
+});
+const filed = (...items) => () => ({response: {items}});
+const NOTE_TO = '/ask' + TO.replace('shades', 'note') + '&mute=1';
+test('notes: a recording comes back sorted, and nothing of it stays or reaches the assistant', async () => {
+  const said = 'Remind me to call the bank tomorrow at 9 am';
+  const t = radio({ears: () => ({text: said}), brain: filed({kind: 'remind', title: 'Call bank', text: 'call', when: '2026-12-26 09:00'})});
+  const {rung} = await t.wait('?wait=1');
+  const r = await (await t.out(NOTE_TO, 'POST', WK, ogg())).json();
+  assert.deepEqual(r, {h: said.toUpperCase(), nt: [['remind', 'CALL BANK', said.toUpperCase(), 1135]]});
+  assert.equal(await t.question(), 404);
+  assert.equal(t.s.call.open, null);
+  assert.deepEqual([t.s.voice.talk, t.s.voice.said, t.s.inbox.part], [[], null, null]);
+  assert.ok(![...t.m.values()].some(v => /bank/i.test(JSON.stringify(v))), 'nothing is stored');
+  await t.pass(60000);
+  assert.equal((await rung).summoned, false);
+});
+test('notes: the words are kept whatever the sorting does', async () => {
+  const said = 'Buy milk and eggs. Also an idea, a watch face with falling leaves.', plain = [['note', 'BUY MILK AND EGGS', said.toUpperCase(), -1]];
+  const get = async brain => (await (await radio({ears: () => ({text: said}), brain}).out(NOTE_TO, 'POST', WK, ogg())).json()).nt;
+  assert.deepEqual(await get(() => { throw new Error('down'); }), plain);
+  assert.deepEqual(await get(() => ({response: 'sorry'})), plain);
+  assert.deepEqual(await get(filed()), plain);
+  const milk = {kind: 'todo', title: 'Milk, eggs', text: 'Buy milk and eggs.', when: ''}, idea = {kind: 'idea', title: 'Leaves face', text: 'A watch face with falling leaves.', when: ''};
+  assert.deepEqual(await get(filed(milk, idea)), [['todo', 'MILK, EGGS', 'BUY MILK AND EGGS.', -1], ['idea', 'LEAVES FACE', 'A WATCH FACE WITH FALLING LEAVES.', -1]]);
+  assert.deepEqual(await get(filed(milk, {...idea, text: 'A face.'})), plain, 'too much was lost');
+  assert.deepEqual(await get(filed({...milk, kind: 'remind', when: '2026-12-26 09:00'})), [['todo', 'MILK, EGGS', said.toUpperCase(), -1]], 'nobody asked for an alarm');
+});
+test('notes: a time that is over, wrong or far away rings nothing', async () => {
+  for (const when of ['2026-12-25 14:05', '2026-12-24 20:00', '2026-02-31 09:00', '2028-12-26 09:00', 'tomorrow', null]) {
+    const t = radio({ears: () => ({text: 'remind me to call'}), brain: filed({kind: 'remind', title: 'Call', text: 'call', when})});
+    assert.deepEqual((await (await t.out(NOTE_TO, 'POST', WK, ogg())).json()).nt, [['todo', 'CALL', 'REMIND ME TO CALL', -1]], String(when));
+  }
+});
+test('notes: "take a note" to GH0ST does the same, also when the ears are slow and the assistant is quick', async () => {
+  let done;
+  const t = radio({ears: () => new Promise(r => { done = r; }), brain: filed({kind: 'todo', title: 'Milk', text: 'buy milk', when: ''})}), {rung} = await t.wait();
+  const asked = t.call();
+  await until(() => done);
+  await t.pass(HEAR_MS);
+  const {q} = await asked;
+  await rung;
+  const theirs = t.question(), sound = t.out('/question?audio=1', 'GET', AK);
+  await settle();
+  done({text: 'Take a note, buy milk'});
+  assert.equal(await theirs, 404);
+  assert.equal((await sound).status, 404);
+  assert.deepEqual(await t.r(q), {q, h: 'BUY MILK', nt: [['todo', 'MILK', 'BUY MILK', -1]]});
+  const quick = async text => { const u = radio({ears: () => ({text})}); return [await u.call(), u.s.call.open]; };
+  assert.deepEqual(await quick('Take a note.'), [{h: 'TAKE A NOTE.', do: 'jot'}, null]);
+  assert.deepEqual(await quick('Show my notes'), [{h: 'SHOW MY NOTES', do: 'notes'}, null]);
 });
