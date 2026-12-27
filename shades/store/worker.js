@@ -6,6 +6,7 @@
 //   GET  /picture         (watch key)     the filtered picture, as rows of letters
 //   POST /ask, GET /voice (watch key)     the watch's own voice, see voice.js
 //   POST /ask?to=shades, GET /question, POST /answer     the watch calls the real assistant, see call.js
+//   GET, POST /lights    (watch key)     the owner's Govee lights, see lights.js
 //   /sandbox, /look, /box                                small programs the assistant writes for the watch, see sandbox.js
 // This file is public: it holds only SHA-256 fingerprints of the two random 256-bit keys.
 import {filterPhoto} from './filter.js';
@@ -14,6 +15,7 @@ import {Inbox, timeLine} from './recording.js';
 import {Voice} from './voice.js';
 import {fromSound} from './notes.js';
 import {Call} from './call.js';
+import {Lights} from './lights.js';
 import {Shelf} from './sandbox.js';
 
 export const KEYS = {
@@ -24,7 +26,7 @@ export const KEYS = {
 const PATHS = {
   '/watch': ['watch', 'GET'], '/picture': ['watch', 'GET'], '/voice': ['watch', 'GET'], '/ask': ['watch', 'POST'],
   '/status': ['assistant', 'POST'], '/photo': ['assistant', 'POST'], '/question': ['assistant', 'GET'], '/answer': ['assistant', 'POST'],
-  '/sandbox': ['assistant', 'GET', 'POST'], '/sandbox/picture': ['assistant', 'GET'], '/box': ['watch', 'GET', 'POST'],
+  '/sandbox': ['assistant', 'GET', 'POST'], '/sandbox/picture': ['assistant', 'GET'], '/box': ['watch', 'GET', 'POST'], '/lights': ['watch', 'GET', 'POST'],
 };
 const STATES = ['idle', 'listening', 'thinking', 'talking'];
 export const STALE_S = 30;         // a status older than this counts as idle, unless it said how long it lasts
@@ -41,13 +43,14 @@ export async function sha256(text) {
 }
 
 export class ShadesStore {
-  constructor(ctx, env, {speech, keys = KEYS, now = () => Date.now(), after = laterBy} = {}) {
+  constructor(ctx, env, {speech, web, keys = KEYS, now = () => Date.now(), after = laterBy} = {}) {
     this.db = ctx.storage;
     this.keys = keys;
     this.now = now;
     this.voice = new Voice(ctx.storage, env.AI, speech, now, after);
     this.call = new Call(ctx, this.voice, speech, now, after);
     this.inbox = new Inbox(after);
+    this.lights = new Lights(ctx.storage, env.GOVEE_API_KEY, now, web);
     this.shelf = this.call.shelf = new Shelf(ctx.storage, this.call, now);
   }
 
@@ -72,6 +75,7 @@ export class ShadesStore {
     if (pathname === '/answer') return this.answer(request);
     if (pathname === '/sandbox') return posted ? this.shelf.post(request, origin) : this.shelf.list(searchParams, origin);
     if (pathname === '/sandbox/picture') return this.shelf.picture(searchParams.get('name'), searchParams);
+    if (pathname === '/lights') return json(await this.lights.handle(posted, searchParams));
     if (pathname === '/box') return posted ? this.told(request, searchParams) : this.shelf.box(searchParams);
     return json({error: 'not found'}, 404);
   }

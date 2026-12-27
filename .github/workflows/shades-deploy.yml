@@ -30,6 +30,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GOVEE_API_KEY: ${{ secrets.GOVEE_API_KEY }}
           WRANGLER_SEND_METRICS: "false"
         run: |
           [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "No CLOUDFLARE_API_TOKEN secret: nothing deployed."; exit 1; }
@@ -39,6 +40,8 @@ jobs:
           (cd shades/store && npx --yes wrangler@4 deploy) > store.log 2>&1; a=$?
           echo "store: $a"; say store.log
           [ $a = 0 ] || exit 1
+          # the key of the owner's lights; until it is saved in this repository's secrets, the watch says so
+          if [ -n "$GOVEE_API_KEY" ]; then (cd shades/store && printf '%s' "$GOVEE_API_KEY" | npx --yes wrangler@4 secret put GOVEE_API_KEY) > key.log 2>&1; echo "lights key: $?"; else echo "lights key: none yet"; fi
           (cd shades/site && npx --yes wrangler@4 pages project create shades-link --production-branch main) > make.log 2>&1
           echo "project: $? (1 is normal once it exists)"; say make.log
           (cd shades/site && npx --yes wrangler@4 pages deploy --branch main --commit-dirty=true --commit-message shades) > site.log 2>&1; b=$?

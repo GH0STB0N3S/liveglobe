@@ -23,7 +23,7 @@ const WK = 'a'.repeat(64), AK = 'b'.repeat(64);
 const keys = {watch: await sha256(WK), assistant: await sha256(AK)};
 // stands in for the sound codec, which has its own tests: the file itself is the speech
 const fakeSpeech = (file, plain) => { if (!file.length) throw new Error('empty'); return {pcm: new Int16Array(32000), ogg: file, jaw: plain ? '4444' : '0132'}; };
-function make(ai) {
+function make(ai, web, more) {
   const m = new Map(), clock = {t: 1e12, alarm: 0}, lines = [];
   const timers = new Set();
   const after = (ms, fn) => { const x = {at: clock.t + ms, fn}; timers.add(x); return () => timers.delete(x); };
@@ -36,7 +36,7 @@ function make(ai) {
   const storage = {get: async k => m.get(k), put: async (k, v) => void m.set(k, structuredClone(v)),
     delete: async k => m.delete(k), setAlarm: async t => { clock.alarm = t; }};
   const ctx = {storage, acceptWebSocket: ws => void lines.push(ws), getWebSockets: () => lines.filter(ws => ws.readyState < 3)};
-  const s = new ShadesStore(ctx, {AI: ai}, {speech: fakeSpeech, keys, now: () => clock.t, after});
+  const s = new ShadesStore(ctx, {AI: ai, ...more}, {speech: fakeSpeech, web, keys, now: () => clock.t, after});
   const ask = (path, method = 'GET', key = null, body) => s.fetch(new Request('https://x' + path, {method, body,
     headers: key ? {Authorization: 'Bearer ' + key} : {}}));
   return {s, m, clock, timers, pass, ask, lines, watch: async () => (await ask('/watch', 'GET', WK)).json()};
@@ -1302,4 +1302,43 @@ test('notes: "take a note" to GH0ST does the same, also when the ears are slow a
   const quick = async text => { const u = radio({ears: () => ({text})}); return [await u.call(), u.s.call.open]; };
   assert.deepEqual(await quick('Take a note.'), [{h: 'TAKE A NOTE.', do: 'jot'}, null]);
   assert.deepEqual(await quick('Show my notes'), [{h: 'SHOW MY NOTES', do: 'notes'}, null]);
+});
+
+// Govee's cloud as its documents describe it, with three lights, one of them unplugged, and a plug
+function govee(told = []) {
+  const cap = (...n) => n.map(instance => ({type: 'x', instance})), lights = [
+    {sku: 'H6159', device: 'AA:BB:CC:DD:EE:FF:11:22', deviceName: 'Desk strip', capabilities: cap('powerSwitch', 'brightness', 'colorRgb', 'colorTemperatureK', 'lightScene')},
+    {sku: 'H5080', device: 'AA:BB:CC:DD:EE:FF:33:44', deviceName: 'Plug', capabilities: cap('powerSwitch')},
+    {sku: 'H6008', device: 'AA:BB:CC:DD:EE:FF:55:66', deviceName: 'Lamp', capabilities: cap('powerSwitch', 'brightness')}];
+  return async (url, o) => {
+    const path = url.split('/v1/')[1], b = o.body && JSON.parse(o.body);
+    if (o.headers['Govee-API-Key'] !== 'secret') return Response.json({code: 401}, {status: 401});
+    if (path === 'user/devices') return Response.json({code: 200, data: lights});
+    const desk = b.payload.sku === 'H6159';
+    if (path === 'device/state') return Response.json({code: 200, payload: {capabilities: [{instance: 'online', state: {value: desk}}, {instance: 'powerSwitch', state: {value: 1}}, {instance: 'brightness', state: {value: 60}}, {instance: 'colorRgb', state: {value: 255}}]}});
+    if (path === 'device/scenes') return Response.json({code: 200, payload: {capabilities: [{type: 'devices.capabilities.dynamic_scene', instance: 'lightScene', parameters: {options: [{name: 'Sunrise', value: {id: 1, paramId: 2}}]}}]}});
+    told.push([b.payload.sku, b.payload.capability.instance, b.payload.capability.value]);
+    return Response.json(desk ? {code: 200} : {code: 400}, {status: 200});
+  };
+}
+test('lights: the list, what each can do, and orders', async () => {
+  const told = [], t = make(null, govee(told), {GOVEE_API_KEY: 'secret'}), get = async (p, m = 'GET') => (await t.ask('/lights' + p, m, WK)).json();
+  assert.deepEqual(await get(''), {l: [['1122', 'DESK STRIP', 1, 60, 255, 7], ['5566', 'LAMP', -1, 60, 255, 0]]});
+  assert.deepEqual(await get('?i=1122&scenes=1'), {s: ['SUNRISE']});
+  for (const p of ['do=on', 'do=off', 'do=bright&v=30', 'do=rgb&v=16711680', 'do=white&v=2700', 'do=scene&v=0']) assert.deepEqual(await get('?i=1122&' + p, 'POST'), {ok: 1}, p);
+  assert.deepEqual(told.map(x => x.slice(1)), [['powerSwitch', 1], ['powerSwitch', 0], ['brightness', 30], ['colorRgb', 16711680], ['colorTemperatureK', 2700], ['lightScene', {id: 1, paramId: 2}]]);
+  assert.deepEqual(await get('?i=all&do=off', 'POST'), {ok: 1, bad: 1});
+  assert.equal(told.at(-1)[0], 'H6008');
+  told.length = 0;
+  for (const [p, x] of [['i=1122&do=bright&v=0', 'NOT UNDERSTOOD'], ['i=1122&do=toString', 'NOT UNDERSTOOD'], ['i=9999&do=on', 'NO SUCH LIGHT'], ['i=1122&do=scene&v=5', 'NO SUCH SCENE']]) assert.deepEqual(await get('?' + p, 'POST'), {x}, p);
+  assert.deepEqual(told, []);
+  assert.deepEqual(await get('?i=5566&do=on', 'POST'), {x: 'GOVEE ERROR 400'});
+});
+test('lights: only for the watch, and plain words when there is no key, a wrong one or no answer', async () => {
+  const get = async (web, key) => (await make(null, web, {GOVEE_API_KEY: key}).ask('/lights', 'GET', WK)).json();
+  assert.equal((await make().ask('/lights', 'GET', AK)).status, 401);
+  assert.deepEqual(await get(govee()), {x: 'NO KEY'});
+  assert.deepEqual(await get(govee(), 'old'), {x: 'WRONG KEY'});
+  assert.deepEqual(await get(async () => { throw new Error('down'); }, 'secret'), {x: 'GOVEE IS SILENT'});
+  assert.deepEqual(await get(async () => new Response('busy', {status: 429}), 'secret'), {x: 'TOO FAST, WAIT'});
 });
