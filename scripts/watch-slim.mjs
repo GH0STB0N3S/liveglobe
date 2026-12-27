@@ -6,7 +6,8 @@
 // those 6 minutes will be, within MARGIN degrees of latitude (and the same distance in longitude) of the tile:
 // one download covers the whole circle from anywhere inside the tile. The watch asks for one tile; its exact
 // position never leaves the watch.
-// Each plane is a short array: [call, type, lat*1e4, lon*1e4, altFt, groundSpeedKt, trackDeg, military 0/1, model]
+// Each plane is a short array: [call, type, lat*1e4, lon*1e4, altFt, groundSpeedKt, trackDeg, military 0/1, model, climb]
+// climb: 1 going up, 2 going down (more than 300 feet a minute), 0 level, -1 unknown.
 // model: index into MODELS (watch-models.mjs) for the info page's spinning picture, -1 when unknown.
 // Whole numbers only; a missing value is -1 (altitude "ground" is 0).
 
@@ -54,7 +55,15 @@ export function feedPlane(a) {
     gs: a.gs ?? null,
     track: a.track ?? null,
     ...((a.dbFlags & 1) ? {mil: 1} : {}),
+    ...(Number.isFinite(a.baro_rate ?? a.geom_rate) ? {vs: a.baro_rate ?? a.geom_rate} : {}),
   };
+}
+
+export const CLIMB_FPM = 300;
+function climb(a) {
+  if (a.alt_baro === 'ground') return 0;
+  if (!Number.isFinite(a.vs)) return -1;
+  return a.vs > CLIMB_FPM ? 1 : a.vs < -CLIMB_FPM ? 2 : 0;
 }
 
 export function slimPlane(a) {
@@ -62,7 +71,7 @@ export function slimPlane(a) {
   const alt = a.alt_baro === 'ground' ? 0 : Number.isFinite(a.alt_baro) ? Math.round(a.alt_baro) : -1;
   const gs = Number.isFinite(a.gs) ? Math.round(a.gs) : -1;
   const trk = Number.isFinite(a.track) ? Math.round(a.track) % 360 : -1;
-  return [call, String(a.t ?? ''), Math.round(a.lat * 1e4), Math.round(a.lon * 1e4), alt, gs, trk, a.mil ? 1 : 0, TYPE_MODEL[a.t] ?? -1];
+  return [call, String(a.t ?? ''), Math.round(a.lat * 1e4), Math.round(a.lon * 1e4), alt, gs, trk, a.mil ? 1 : 0, TYPE_MODEL[a.t] ?? -1, climb(a)];
 }
 
 export function tileName(latFloor, lonFloor) {

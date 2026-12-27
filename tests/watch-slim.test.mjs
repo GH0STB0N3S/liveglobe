@@ -1,16 +1,27 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {slimPlane, tiles, tileName, MARGIN, lonMargin, pathPoints, addFirst, AHEAD_S} from '../scripts/watch-slim.mjs';
+import {slimPlane, feedPlane, tiles, tileName, MARGIN, lonMargin, pathPoints, addFirst, AHEAD_S} from '../scripts/watch-slim.mjs';
 
 test('a plane becomes a short array of whole numbers', () => {
   const p = {hex: 'a2d359', flight: 'SKW3620 ', t: 'E75L', lat: 36.333755, lon: -94.33033, alt_baro: 2100, gs: 125.7, track: 158.54};
-  assert.deepEqual(slimPlane(p), ['SKW3620', 'E75L', 363338, -943303, 2100, 126, 159, 0, 0]);
+  assert.deepEqual(slimPlane(p), ['SKW3620', 'E75L', 363338, -943303, 2100, 126, 159, 0, 0, -1]);
 });
 
 test('no callsign falls back to the hex code, missing numbers become -1, ground is 0', () => {
   const p = {hex: 'ab12cd', flight: '', t: '', lat: 1, lon: 2, alt_baro: 'ground', gs: null, track: undefined};
-  assert.deepEqual(slimPlane(p), ['AB12CD', '', 10000, 20000, 0, -1, -1, 0, -1]);
+  assert.deepEqual(slimPlane(p), ['AB12CD', '', 10000, 20000, 0, -1, -1, 0, -1, 0]);
   assert.equal(slimPlane({hex: 'x', lat: 0, lon: 0, alt_baro: null})[4], -1);
+});
+
+test('climbing 1, descending 2, level or on the ground 0, not told -1; the height by GPS stands in for a missing rate', () => {
+  const p = {hex: 'a', lat: 36, lon: -87, alt_baro: 9000};
+  const of = (more) => slimPlane(feedPlane({...p, ...more}))[9];
+  assert.equal(of({baro_rate: 1800}), 1);
+  assert.equal(of({baro_rate: -900}), 2);
+  assert.equal(of({baro_rate: 64}), 0);
+  assert.equal(of({geom_rate: -640}), 2);
+  assert.equal(of({}), -1);
+  assert.equal(of({alt_baro: 'ground', baro_rate: 900}), 0);
 });
 
 test('military planes are marked with a 1 at the end', () => {
