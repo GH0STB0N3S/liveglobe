@@ -710,6 +710,22 @@ test('call: the bell wakes the assistant, it fetches the question, and its voice
   assert.deepEqual([await t.question(), (await t.reply({n: q, text: 'again'}))[0]], [404, 409]);
   assert.deepEqual(t.ai.calls.map(c => c.n), ['ears', 'ears'], 'the stand-in was not asked');
 });
+test('call: a watch that only types its answers gets no speech, and none is paid for', async () => {
+  const t = radio({ears: () => ({text: 'What is the tallest mountain?'})});
+  await t.wait();
+  const ask = async more => (await t.out('/ask' + TO + more, 'POST', WK, ogg())).json();
+  const {q} = await ask('&mute=1');
+  await t.reply({n: q, text: 'It is Everest.'});
+  assert.deepEqual(await t.r(q), {q, a: 'IT IS EVEREST.', v: 0});
+  assert.equal(t.ai.of('mouth').length, 0);
+  const loud = await ask('');
+  await t.reply({n: loud.q, text: 'It is Everest.'});
+  assert.ok((await t.r(loud.q)).v > 0, 'an older app, which does not ask for silence, still speaks');
+  assert.equal(t.ai.of('mouth').length, 1);
+  const c = radio({ears: () => ({text: 'set a timer for five minutes'})}), r = await (await c.out('/ask' + TO + '&mute=1', 'POST', WK, ogg())).json();
+  assert.ok(r.do);
+  assert.deepEqual([r.v, c.ai.of('mouth').length], [0, 0]);
+});
 test('call: one call wakes the assistant once, and only for two minutes', async () => {
   const t = radio(), {rung} = await t.wait(), {q} = await t.call();
   assert.equal((await rung).n, q);

@@ -82,6 +82,7 @@ export class ShadesStore {
   }
   async told(request, q) {
     const stamp = this.stamp(q);
+    this.voice.mute = q.get('mute') === '1';
     return stamp ? this.shelf.tell(request, q, stamp) : json({error: BAD_TIME}, 400);
   }
 
@@ -90,6 +91,7 @@ export class ShadesStore {
     if (!stamp) return json({error: BAD_TIME}, 400);
     const audio = await this.inbox.read(request, q);
     if (audio instanceof Response) return audio;           // not all of it yet, or refused
+    this.voice.mute = q.get('mute') === '1';               // this watch shows its answers and never says them
     return q.get('to') === 'shades' ? this.call.ask(audio, stamp) : this.voice.ask(audio, stamp.line);
   }
 

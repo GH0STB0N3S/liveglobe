@@ -144,7 +144,9 @@ export class Voice {
 
   // starts the speech without waiting for it and returns its number, or 0 when the day's allowance has no room for it
   // plain: not sung in the style of style.js
+  // mute: the watch only shows the words, so none is made
   async startSpeech(say, plain) {
+    if (this.mute) return 0;
     try { await this.reserve(cost.speak(say)); } catch { return 0; }
     return this.keep(this.speak(say, plain));
   }
@@ -152,6 +154,7 @@ export class Voice {
   // The few words to a command (lines.js), as startSpeech does it. They come again and again, so their sound is made once
   // and then stored: it is there at once and costs nothing. Words with a number in digits, like the time, are not stored.
   async startLine(say) {
+    if (this.mute) return 0;
     const name = LINE + say, stays = !/\d/.test(say), had = stays && await this.db.get(name);
     if (had) return this.keep(had);
     try { await this.reserve(cost.speak(say), SHORT_LIMIT); } catch { return 0; }
