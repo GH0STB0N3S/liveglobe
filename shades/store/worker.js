@@ -1,5 +1,5 @@
 // Shades: what the assistant is doing right now, for one watch. Holds the latest status and the latest thing to
-// show (a card or a filtered photo), nothing older, and forgets it after 15 minutes. Nothing is logged.
+// show (a card or a filtered photo), nothing older, and forgets it after 15 minutes. Nothing is logged but the speed of the watch app (speed.js).
 //   GET  /watch           (watch key)     the status and what to show
 //   POST /status          (assistant key) {"state": "...", "card": {...}, "ms": how long a spoken answer lasts}
 //   POST /photo?title=&note=  (assistant key) a JPEG; only the small filtered picture is kept
@@ -7,6 +7,7 @@
 //   POST /ask, GET /voice (watch key)     the watch's own voice, see voice.js
 //   POST /ask?to=shades, GET /question, POST /answer     the watch calls the real assistant, see call.js
 //   GET, POST /lights    (watch key)     the owner's Govee lights, see lights.js
+//   GET, POST /speed     (watch key)     how well the watch app keeps up, see speed.js
 //   /sandbox, /look, /box                                small programs the assistant writes for the watch, see sandbox.js
 // This file is public: it holds only SHA-256 fingerprints of the two random 256-bit keys.
 import {filterPhoto} from './filter.js';
@@ -17,6 +18,7 @@ import {fromSound} from './notes.js';
 import {Call} from './call.js';
 import {Lights} from './lights.js';
 import {Shelf} from './sandbox.js';
+import {Speed} from './speed.js';
 
 export const KEYS = {
   watch: 'cd77cde319c34b8834af450b6160b113be22315dce6e0da111ed8429c45e2201',
@@ -26,7 +28,7 @@ export const KEYS = {
 const PATHS = {
   '/watch': ['watch', 'GET'], '/picture': ['watch', 'GET'], '/voice': ['watch', 'GET'], '/ask': ['watch', 'POST'],
   '/status': ['assistant', 'POST'], '/photo': ['assistant', 'POST'], '/question': ['assistant', 'GET'], '/answer': ['assistant', 'POST'],
-  '/sandbox': ['assistant', 'GET', 'POST'], '/sandbox/picture': ['assistant', 'GET'], '/box': ['watch', 'GET', 'POST'], '/lights': ['watch', 'GET', 'POST'],
+  '/sandbox': ['assistant', 'GET', 'POST'], '/sandbox/picture': ['assistant', 'GET'], '/box': ['watch', 'GET', 'POST'], '/lights': ['watch', 'GET', 'POST'], '/speed': ['watch', 'GET', 'POST'],
 };
 const STATES = ['idle', 'listening', 'thinking', 'talking'];
 export const STALE_S = 30;         // a status older than this counts as idle, unless it said how long it lasts
@@ -51,6 +53,7 @@ export class ShadesStore {
     this.call = new Call(ctx, this.voice, speech, now, after);
     this.inbox = new Inbox(after);
     this.lights = new Lights(ctx.storage, env.GOVEE_API_KEY, now, web);
+    this.speed = new Speed(ctx.storage, now);
     this.shelf = this.call.shelf = new Shelf(ctx.storage, this.call, now);
   }
 
@@ -76,6 +79,7 @@ export class ShadesStore {
     if (pathname === '/sandbox') return posted ? this.shelf.post(request, origin) : this.shelf.list(searchParams, origin);
     if (pathname === '/sandbox/picture') return this.shelf.picture(searchParams.get('name'), searchParams);
     if (pathname === '/lights') return json(await this.lights.handle(posted, searchParams));
+    if (pathname === '/speed') return posted ? this.speed.add(request) : this.speed.list();
     if (pathname === '/box') return posted ? this.told(request, searchParams) : this.shelf.box(searchParams);
     return json({error: 'not found'}, 404);
   }

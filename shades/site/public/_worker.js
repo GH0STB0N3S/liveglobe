@@ -1,5 +1,5 @@
 // The public door: passes the known paths to the store, keeps the bell, and answers everything else itself.
-const KNOWN = /^\/(watch|picture|status|photo|ask|voice|question|answer|box|lights|sandbox|sandbox\/picture|look\/[0-9a-f]{32}\.png)$/;
+const KNOWN = /^\/(watch|picture|status|photo|ask|voice|question|answer|box|lights|speed|sandbox|sandbox\/picture|look\/[0-9a-f]{32}\.png)$/;
 
 // The bell: GET /bell/<code>?after=N answers {"summoned": true or false, "n": N}, as soon as the watch calls Shades, or
 // after 25 seconds (&wait=S for 0 to 50) without a call. It is for the assistant's small script, which cannot keep a key.

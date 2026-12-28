@@ -119,8 +119,25 @@ test('the public door passes only the known paths', async () => {
   const env = {STORE: {idFromName: x => x, get: () => ({fetch: () => new Response('in')})}};
   const at = async p => (await door.fetch(new Request('https://x' + p), env)).status;
   assert.deepEqual([await at('/watch'), await at('/status'), await at('/'), await at('/i')], [200, 200, 404, 404]);
-  assert.deepEqual([await at('/ask?t=14:05'), await at('/voice?v=1&i=0'), await at('/asks')], [200, 200, 404]);
+  assert.deepEqual([await at('/ask?t=14:05'), await at('/voice?v=1&i=0'), await at('/speed'), await at('/asks')], [200, 200, 200, 404]);
   assert.deepEqual([await at('/question'), await at('/answer'), await at('/bell'), await at('/bell/')], [200, 200, 404, 404]);
+});
+
+test('the speed log: numbers only, for the watch key only, gone after 7 days', async () => {
+  const {ask, pass} = make(), one = {v: '4.9', m: 612, r: [['W67', 9, 640, 90, 300, 60]]};
+  assert.equal((await ask('/speed', 'POST', AK, say(one))).status, 401);
+  assert.equal((await ask('/speed', 'GET', AK)).status, 401);                    // the assistant does not get it
+  assert.equal((await ask('/speed', 'POST', WK, say(one))).status, 200);
+  for (const bad of ['x', say({...one, v: 'here'}), say({...one, m: 1.5}), say({...one, r: [['my place', 1, 1, 1, 1, 1]]}), say({...one, r: [['L1', 36.1, 1, 1, 1, 1]]}), say({...one, r: Array(41).fill(one.r[0])})]) {
+    assert.equal((await ask('/speed', 'POST', WK, bad)).status, 400);
+  }
+  assert.equal((await ask('/speed', 'POST', WK, 'x'.repeat(4001))).status, 413);
+  assert.deepEqual((await (await ask('/speed', 'GET', WK)).json()).map(({at, ...rest}) => rest), [one]);
+  for (let i = 0; i < 205; i++) await ask('/speed', 'POST', WK, say({...one, m: i}));
+  const all = await (await ask('/speed', 'GET', WK)).json();
+  assert.deepEqual([all.length, all.at(-1).m], [200, 204]);
+  await pass(7 * 86400000);
+  assert.deepEqual(await (await ask('/speed', 'GET', WK)).json(), []);
 });
 
 test('a status with a known length talks exactly until its end', async () => {
