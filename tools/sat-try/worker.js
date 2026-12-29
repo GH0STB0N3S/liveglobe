@@ -11,7 +11,7 @@ const json = (o) => new Response(JSON.stringify(o), {headers: {'Content-Type': '
 export default {
   async fetch(request, env) {
     const p = new URL(request.url).pathname;
-    if (!/^\/(fetch|square\/-?\d+_-?\d+)$/.test(p)) return new Response('no', {status: 404});
+    if (!/^\/(ready|fetch|square\/-?\d+_-?\d+)$/.test(p)) return new Response('no', {status: 404});
     return env.SATS.get(env.SATS.idFromName('one')).fetch(request);
   },
 };
@@ -24,6 +24,7 @@ export class SatTry extends DurableObject {
   }
   async fetch(request) {
     const p = new URL(request.url).pathname, sql = this.ctx.storage.sql;
+    if (p === '/ready') return json({ready: true});
     if (p === '/fetch') {
       if (await this.ctx.storage.get('asked')) return json({already: true});
       await this.ctx.storage.put('asked', 1);
