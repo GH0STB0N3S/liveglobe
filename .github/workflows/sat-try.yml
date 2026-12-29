@@ -1,0 +1,52 @@
+name: sat-try
+
+# A test, not a part of anything: can a Cloudflare Worker fetch the orbit sets from CelesTrak and work out one watch square?
+# Deploys a throwaway worker (tools/sat-try), asks CelesTrak ONCE from it, then a few squares, then deletes the worker.
+# The worker's address holds the account's workers.dev name, so it is masked in this public log.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/sat-try/**', '.github/workflows/sat-try.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sat-try
+  cancel-in-progress: false
+
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock satellite.js@7.2.0
+      - name: Deploy the throwaway worker and ask it
+        run: |
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || unset CLOUDFLARE_ACCOUNT_ID
+          cd tools/sat-try
+          set +e
+          npx --yes wrangler@4 deploy > ../../deploy.log 2>&1; status=$?
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' ../../deploy.log | head -1)
+          [ -n "$url" ] && echo "::add-mask::$url"
+          sed -E 's#[a-z0-9.-]+\.workers\.dev#<address>#g; s#[^ ]+@[^ ]+#<email>#g; s#[0-9a-f]{32}#<id>#g' ../../deploy.log | grep -iE 'error|code:|upload|deployed|startup' 
+          [ "$status" = 0 ] && [ -n "$url" ] || exit 1
+          for i in $(seq 12); do [ "$(curl -s -o /dev/null -w '%{http_code}' "$url/x")" = 404 ] && break; sleep 5; done
+          ask() { echo "$1: $(curl -s -m 90 -w ' [%{http_code}, %{time_total} s]' "$url/$1" | head -c 500 | sed -E 's#[a-z0-9.-]+\.workers\.dev#<address>#g')"; }
+          ask fetch
+          for s in 37_-89 40_-74 34_-119 47_-110 37_-89; do ask "square/$s"; done
+      - name: Delete the throwaway worker
+        if: always()
+        run: |
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || unset CLOUDFLARE_ACCOUNT_ID
+          cd tools/sat-try
+          npx --yes wrangler@4 delete --name liveglobe-sat-try --force 2>&1 | sed -E 's#[a-z0-9.-]+\.workers\.dev#<address>#g; s#[0-9a-f]{32}#<id>#g' | tail -3
