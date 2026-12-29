@@ -1,7 +1,7 @@
 name: sat-try
 
-# A test, not a part of anything: can a Cloudflare Worker fetch the orbit sets from CelesTrak and work out one watch square?
-# Deploys a throwaway worker (tools/sat-try), asks CelesTrak ONCE from it, then a few squares, then deletes the worker.
+# A test, not a part of anything: which satellite sources answer a Cloudflare Worker?
+# Deploys a throwaway worker (tools/sat-try), asks each source once from it, then deletes the worker.
 # The worker's address holds the account's workers.dev name, so it is masked in this public log.
 on:
   workflow_dispatch:
@@ -29,7 +29,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save --no-package-lock satellite.js@7.2.0
       - name: Deploy the throwaway worker and ask it
         run: |
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || unset CLOUDFLARE_ACCOUNT_ID
@@ -44,8 +43,7 @@ jobs:
           good=0; for i in $(seq 60); do [ "$(curl -s -m 10 "$url/ready")" = '{"ready":true}' ] && good=$((good+1)) || good=0; [ $good = 8 ] && break; sleep 2; done
           echo "ready: $good good answers in a row, after $i tries"; [ $good = 8 ] || exit 1
           ask() { echo "$1: $(curl -s -m 90 -w ' [%{http_code}, %{time_total} s]' "$url/$1" | head -c 500 | sed -E 's#[a-z0-9.-]+\.workers\.dev#<address>#g')"; }
-          ask fetch
-          for s in 37_-89 40_-74 34_-119 47_-110 37_-89; do ask "square/$s"; done
+          for n in spacetrack satnogs satchecker celestrak; do ask $n; done
       - name: Delete the throwaway worker
         if: always()
         run: |
