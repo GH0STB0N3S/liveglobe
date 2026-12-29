@@ -1,0 +1,54 @@
+name: Deploy the plane route for the watch app
+
+# air/: the planes round a watch, asked for only while its radar is open. Apart from LiveGlobe's proxy and the private Shades server.
+# Needs the repository secrets CLOUDFLARE_API_TOKEN and FLYITALYADSB_KEY. This log is public: names and addresses are cut out of it.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['air/**', 'scripts/watch-slim.mjs', '.github/workflows/air-deploy.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: air-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test air/test.mjs
+      - name: Deploy, then ask for one busy place
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FLYITALYADSB_KEY: ${{ secrets.FLYITALYADSB_KEY }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "No CLOUDFLARE_API_TOKEN secret: nothing deployed."; exit 1; }
+          [ -n "$FLYITALYADSB_KEY" ] || { echo "No FLYITALYADSB_KEY secret: nothing deployed."; exit 1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || unset CLOUDFLARE_ACCOUNT_ID
+          say() { sed -E 's#[a-zA-Z0-9.-]+\.workers\.dev#<address>#g; s#[^ ]+@[^ ]+#<email>#g; s#[0-9a-f]{32}#<id>#g; s#[^ ]*.s [Aa]ccount#<account>#g' "$1" | grep -iE 'error|code:|upload|deployed|success|permission|project|complete' || true; }
+          cd air
+          set +e
+          npx --yes wrangler@4 pages project create gh0st-air --production-branch main > make.log 2>&1
+          echo "project: $? (1 is normal once it exists)"; say make.log
+          printf '%s' "$FLYITALYADSB_KEY" | npx --yes wrangler@4 pages secret put FLYITALYADSB_KEY --project-name gh0st-air > key.log 2>&1; k=$?
+          echo "key: $k"; [ $k = 0 ] || { say key.log; exit 1; }
+          npx --yes wrangler@4 pages deploy --branch main --commit-dirty=true --commit-message air > site.log 2>&1; b=$?
+          echo "site: $b"; say site.log
+          [ $b = 0 ] || exit 1
+          for i in 1 2 3 4 5 6; do
+            sleep 10
+            code=$(curl -s -o t.json -w '%{http_code}' https://gh0st-air.pages.dev/planes/203_-369.json)
+            echo "New York: $code, $(wc -c < t.json) bytes"
+            [ "$code" = 200 ] && node -e "const t=JSON.parse(require('fs').readFileSync('t.json'));console.log('planes',t.a.length,'age',Math.round(Date.now()/1000-t.n),'s')" && exit 0
+          done
+          exit 1
