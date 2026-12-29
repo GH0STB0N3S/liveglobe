@@ -51,16 +51,20 @@ jobs:
           [ $b = 0 ] || exit 1
           at=https://gh0st-air.pages.dev
           get() { curl -s -m 60 -o t.json -w '%{http_code} %header{x-planes} %{time_total}s' "$at/$1"; }
-          ok=1
-          for i in 1 2 3 4 5 6; do
-            sleep 10
-            echo "planes, New York: $(get planes/203_-369.json)"
-            node -e "const t=JSON.parse(require('fs').readFileSync('t.json'));console.log('planes',t.a.length,'age',Math.round(Date.now()/1000-t.n),'s')" && ok=0 && break
+          # the version before goes on answering for a while: wait for 6 good answers in a row
+          good=0
+          for i in $(seq 40); do
+            sleep 2
+            case "$(get sats/37_-89.json)" in 200*) good=$((good + 1));; *) good=0;; esac
+            [ $good = 6 ] && break
           done
-          [ $ok = 0 ] || exit 1
+          echo "new version: $good good answers in a row, after $i asks"
+          ok=0
+          echo "planes, New York: $(get planes/203_-369.json)"
+          node -e "const t=JSON.parse(require('fs').readFileSync('t.json'));console.log('planes',t.a.length,'age',Math.round(Date.now()/1000-t.n),'s')" || ok=1
           echo "the same again: $(get planes/203_-369.json)"
           for q in sats/37_-89 sats/40_-74 sats/52_0 junk/37_-89 junk/40_-74 junk/52_0 junk/70_25 sats/37_-89; do
             echo "$q: $(get $q.json)"
-            node -e "const f=require('fs').readFileSync('t.json','utf8'),t=JSON.parse(f);console.log(f.length,'bytes,',t.s.length,'passes, Starlink',t.s.filter(p=>p[1]==17).length,'from',Math.round(Date.now()/1000-t.n),'s ago')" || ok=1
+            node -e "const f=require('fs').readFileSync('t.json','utf8'),t=JSON.parse(f);console.log(f.length,'bytes,',t.s.length,'passes, Starlink',t.s.filter(p=>p[1]==17).length,'from',Math.round(Date.now()/1000-t.n),'s ago, first',JSON.stringify(t.s[0]))" 2>/dev/null || { ok=1; head -c 200 t.json; echo; }
           done
           exit $ok
