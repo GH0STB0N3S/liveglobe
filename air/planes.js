@@ -5,11 +5,16 @@
 // itself, so neither this server nor the feed learns more than a box of about 14 by 11 miles. Nothing is logged here.
 // Everyone in one box shares one answer for FRESH_S; when the feed is down or over its limit, the last one is given for up to
 // KEPT_S, with its own time in it, so that the watch moves the planes on and says how old they are.
+//
+// GET /sats/36_-87.json: the satellites over a 1 x 1 degree square in the next 15 minutes, from the keeper in sats/.
+// GET /junk/36_-87.json: the same for debris and rocket stages.
+//
 // Data: FlyItalyADSB (CC BY-SA 4.0), whose rules allow apps that are sold. The key is the secret FLYITALYADSB_KEY.
 import {feedPlane, slimPlane} from '../scripts/watch-slim.mjs';
 
 const FEED = 'https://api.flyitalyadsb.com/v2';
 const ASK = /^\/planes\/(-?\d{1,3})_(-?\d{1,3})\.json$/;
+const SATS = /^\/(sats|junk)\/(-?\d{1,2})_(-?\d{1,3})\.json$/;
 export const GRID = 5;               // steps to a degree
 export const RADIUS_KM = 92;         // kilometres, as this feed counts: the 40 nm the watch keeps and 8.5 to a corner of the box
 export const FRESH_S = 50;           // the watch asks once a minute
@@ -21,9 +26,20 @@ export default {
   async fetch(request, env, ctx) {
     // as JSON: the watch calls a plain text answer a broken one and hides its number
     const say = (why, status) => new Response(JSON.stringify({why}), {status, headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}});
-    const m = ASK.exec(new URL(request.url).pathname);
-    if (!m) return say('not found', 404);
+    const {pathname} = new URL(request.url), m = ASK.exec(pathname), q = SATS.exec(pathname);
+    if (!m && !q) return say('not found', 404);
     if (request.method !== 'GET') return say('method not allowed', 405);
+    if (q) {
+      const la = Number(q[2]), lo = Number(q[3]);
+      if (la < -90 || la > 89 || lo < -180 || lo > 179) return say('out of range', 400);
+      try {
+        const r = await env.SATS.get(env.SATS.idFromName('all')).fetch(`https://keeper/${q[1]}/${la}_${lo}`);
+        return new Response(r.body, {status: r.status, headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}});
+      } catch (e) {
+        console.log('keeper: ' + e.message);
+        return say('satellites out of order', 503);
+      }
+    }
     const y = Number(m[1]), x = Number(m[2]);
     if (Math.abs(y) > 90 * GRID || Math.abs(x) > 180 * GRID) return say('out of range', 400);
 

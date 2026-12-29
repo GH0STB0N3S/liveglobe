@@ -72,3 +72,12 @@ test('planes not heard for a minute are left out', () => {
 test('the worker exports only its handler (Cloudflare refuses to start it otherwise)', () => {
   assert.deepEqual(Object.keys(worker), ['default']);
 });
+test('satellites: the square is handed to the keeper, wrong squares are not', async () => {
+  const seen = [], SATS = {idFromName: (n) => n, get: () => ({fetch: async (u) => { seen.push(u); return new Response('{"n":1,"s":[]}'); }})};
+  const r = await get('/sats/36_-87.json', {...env, SATS});
+  assert.deepEqual([r.status, await r.text(), seen], [200, '{"n":1,"s":[]}', ['https://keeper/sats/36_-87']]);
+  await get('/junk/36_-87.json', {...env, SATS}); assert.equal(seen.pop(), 'https://keeper/junk/36_-87');
+  for (const p of ['/sats/90_0.json', '/sats/0_180.json']) assert.equal((await get(p, {...env, SATS})).status, 400);
+  assert.equal((await get('/sats/1_1.json', env)).status, 503);
+  assert.equal(seen.length, 1);
+});

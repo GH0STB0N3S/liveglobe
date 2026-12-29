@@ -1,12 +1,12 @@
 name: Deploy the plane route for the watch app
 
-# air/: the planes round a watch, asked for only while its radar is open. Apart from LiveGlobe's proxy and the private Shades server.
+# air/: the planes round a watch and the satellites over it, asked for only while its radar is open. Apart from LiveGlobe's proxy and the private Shades server.
 # Needs the repository secrets CLOUDFLARE_API_TOKEN and FLYITALYADSB_KEY. This log is public: names and addresses are cut out of it.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['air/**', 'scripts/watch-slim.mjs', '.github/workflows/air-deploy.yml']
+    paths: ['air/**', 'scripts/watch-slim.mjs', 'scripts/watch-sats.mjs', '.github/workflows/air-deploy.yml']
 
 permissions:
   contents: read
@@ -24,7 +24,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test air/test.mjs
+      - run: npm install --no-save --no-package-lock satellite.js@7.2.0
+      - run: node --test air/test.mjs air/sats/test.mjs
       - name: Deploy, then ask for one busy place
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -38,6 +39,9 @@ jobs:
           say() { sed -E 's#[a-zA-Z0-9.-]+\.workers\.dev#<address>#g; s#[^ ]+@[^ ]+#<email>#g; s#[0-9a-f]{32}#<id>#g; s#[^ ]*.s [Aa]ccount#<account>#g' "$1" | grep -iE 'error|code:|upload|deployed|success|permission|project|complete' || true; }
           cd air
           set +e
+          (cd sats && npx --yes wrangler@4 deploy) > sats.log 2>&1; a=$?
+          echo "satellites' keeper: $a"; say sats.log
+          [ $a = 0 ] || exit 1
           npx --yes wrangler@4 pages project create gh0st-air --production-branch main > make.log 2>&1
           echo "project: $? (1 is normal once it exists)"; say make.log
           printf '%s' "$FLYITALYADSB_KEY" | npx --yes wrangler@4 pages secret put FLYITALYADSB_KEY --project-name gh0st-air > key.log 2>&1; k=$?
@@ -45,10 +49,18 @@ jobs:
           npx --yes wrangler@4 pages deploy --branch main --commit-dirty=true --commit-message air > site.log 2>&1; b=$?
           echo "site: $b"; say site.log
           [ $b = 0 ] || exit 1
+          at=https://gh0st-air.pages.dev
+          get() { curl -s -m 60 -o t.json -w '%{http_code} %header{x-planes} %{time_total}s' "$at/$1"; }
+          ok=1
           for i in 1 2 3 4 5 6; do
             sleep 10
-            code=$(curl -s -o t.json -w '%{http_code}' https://gh0st-air.pages.dev/planes/203_-369.json)
-            echo "New York: $code, $(wc -c < t.json) bytes"
-            [ "$code" = 200 ] && node -e "const t=JSON.parse(require('fs').readFileSync('t.json'));console.log('planes',t.a.length,'age',Math.round(Date.now()/1000-t.n),'s')" && exit 0
+            echo "planes, New York: $(get planes/203_-369.json)"
+            node -e "const t=JSON.parse(require('fs').readFileSync('t.json'));console.log('planes',t.a.length,'age',Math.round(Date.now()/1000-t.n),'s')" && ok=0 && break
           done
-          exit 1
+          [ $ok = 0 ] || exit 1
+          echo "the same again: $(get planes/203_-369.json)"
+          for q in sats/37_-89 sats/40_-74 sats/52_0 junk/37_-89 junk/40_-74 junk/52_0 junk/70_25 sats/37_-89; do
+            echo "$q: $(get $q.json)"
+            node -e "const f=require('fs').readFileSync('t.json','utf8'),t=JSON.parse(f);console.log(f.length,'bytes,',t.s.length,'passes, Starlink',t.s.filter(p=>p[1]==17).length,'from',Math.round(Date.now()/1000-t.n),'s ago')" || ok=1
+          done
+          exit $ok
